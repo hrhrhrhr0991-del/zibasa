@@ -1,0 +1,26 @@
+<resources>
+    <string name="app_name">شهر کندو</string>
+    <string name="tagline">محلهٔ دست‌ساز، کارهای کوتاه و جشن محله</string>
+    <string name="action_start_game">شروع بازی</string>
+    <string name="action_continue_game">ادامهٔ بازی</string>
+    <string name="action_new_profile">پروفایل جدید</string>
+    <string name="action_guide">راهنمای کوتاه</string>
+    <string name="action_settings">تنظیمات</string>
+    <string name="action_back">بازگشت</string>
+    <string name="action_close">بستن</string>
+    <string name="label_coins">سکه</string>
+    <string name="label_notebook">دفترچه</string>
+    <string name="label_bag">کیف و ویترین</string>
+    <string name="label_missions">مأموریت‌ها</string>
+    <string name="label_care_table">میز مراقبت</string>
+    <string name="label_seed_data">دادهٔ نمونه (آفلاین)</string>
+    <string name="label_cached_offline">کش آفلاین</string>
+    <string name="label_online_panel">متصل به پنل</string>
+    <string name="label_coming_soon">در حال آماده‌سازی</string>
+    <string name="location_home">خانه و میز مراقبت</string>
+    <string name="location_garden">باغچهٔ کندو</string>
+    <string name="location_workshop">کارگاه سفال</string>
+    <string name="location_market">بازار و غرفه</string>
+    <string name="mode_family">حالت خانواده و کودک</string>
+    <string name="mode_adult">حالت بزرگسال</string>
+</resources>

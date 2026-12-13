@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "world": {
+    "title": "شهر کندو",
+    "notice": "غروب آرام محله: باغ، کارگاه و بازار باز هستند",
+    "theme": "amber",
+    "chapter": "فصلک ۱: احیای میز مراقبت"
+  },
+  "economy": {
+    "startingCoins": 60,
+    "dailyEarnCap": 450
+  },
+  "missions": [
+    {
+      "id": "garden",
+      "title": "شیفت باغچهٔ کندو",
+      "description": "سبدهای تازه را از مسیر امن یا مسیر کوتاه به حیاط برسان.",
+      "type": "garden",
+      "reward": 65,
+      "durationSec": 90,
+      "enabled": true
+    },
+    {
+      "id": "workshop",
+      "title": "سفارش کارگاه سفال",
+      "description": "کاشی‌ها و گلدان‌های لعاب‌دار را با دقت و بدون عجله بچین.",
+      "type": "workshop",
+      "reward": 90,
+      "durationSec": 120,
+      "enabled": true
+    },
+    {
+      "id": "market",
+      "title": "چیدمان غرفهٔ بازار",
+      "description": "ترکیب مناسب از ساخته‌ها و آیتم‌ها را برای همسایه‌ها آماده کن.",
+      "type": "market",
+      "reward": 80,
+      "durationSec": 110,
+      "enabled": true
+    },
+    {
+      "id": "routine",
+      "title": "روتین آواتار روی میز چوبی",
+      "description": "ظرف شیشه‌ای را بچرخان، درِ شش‌ضلعی را باز کن و چراغ میز را روشن کن.",
+      "type": "routine",
+      "reward": 25,
+      "durationSec": 60,
+      "enabled": true
+    }
+  ],
+  "items": [
+    {
+      "id": "starter_jar",
+      "title": "ظرف مراقبت مجازی",
+      "cost": 80,
+      "modelKey": "jar",
+      "enabled": true
+    },
+    {
+      "id": "glazed_pot",
+      "title": "گلدان لعاب‌دار جشنواره",
+      "cost": 120,
+      "modelKey": "pot",
+      "enabled": true
+    },
+    {
+      "id": "festival_ribbon",
+      "title": "روبان و فانوس کاغذی",
+      "cost": 95,
+      "modelKey": "ribbon",
+      "enabled": true
+    }
+  ]
+}

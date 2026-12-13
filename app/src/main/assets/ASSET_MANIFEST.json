@@ -1,0 +1,282 @@
+{
+  "project": "شهر کندو (Shahr-e Kandoo)",
+  "artReferenceInspiration": "Shahr-e-Kandoo-Art-Target_22af2865.png (real-time 3D interpretation; never used as static image backdrop)",
+  "pipeline": "Native glTF 2.0 (.glb) + 256x256 PNG Material Textures + Live 3D Sunset Sky Shader",
+  "models": [
+    {
+      "file": "avatar_artisan.glb",
+      "path": "assets/models/avatar_artisan.glb",
+      "format": "glTF 2.0 Binary (.glb)",
+      "license": "CC0-1.0 (Original Shahr-e Kandoo Art-Target Sculpted Asset)",
+      "description": "Hero Asset 1 — Art-target artisan avatar with draped burgundy headscarf, sage-teal embroidered tunic, cream rolled sleeves & warm harem trousers",
+      "scenes": [
+        "Courtyard",
+        "Garden",
+        "Workshop",
+        "Bazaar",
+        "CareTable",
+        "Festival"
+      ],
+      "nodes": [
+        "torso_robe",
+        "head_face",
+        "arm_left",
+        "arm_right",
+        "leg_left",
+        "leg_right"
+      ],
+      "vertices": 1918,
+      "triangles": 3176,
+      "sizeBytes": 128452
+    },
+    {
+      "file": "home_cutaway.glb",
+      "path": "assets/models/home_cutaway.glb",
+      "format": "glTF 2.0 Binary (.glb)",
+      "license": "CC0-1.0 (Original Shahr-e Kandoo Art-Target Sculpted Asset)",
+      "description": "Hero Asset 2 — Cutaway Persian arch studio with turquoise 8-petal floral tile spandrel, recessed ceramic niches, wooden lattice & pink geranium pot",
+      "scenes": [
+        "Courtyard",
+        "CareTable",
+        "Festival"
+      ],
+      "nodes": [
+        "home_structure"
+      ],
+      "vertices": 2290,
+      "triangles": 4072,
+      "sizeBytes": 145140
+    },
+    {
+      "file": "bitter_orange_tree.glb",
+      "path": "assets/models/bitter_orange_tree.glb",
+      "format": "glTF 2.0 Binary (.glb)",
+      "license": "CC0-1.0 (Original Shahr-e Kandoo Art-Target Sculpted Asset)",
+      "description": "Hero Asset 3 — Potted asymmetric bitter-orange tree with crooked branches, citrus leaf clusters & 11 glossy bitter oranges",
+      "scenes": [
+        "Courtyard",
+        "Garden",
+        "Festival"
+      ],
+      "nodes": [
+        "tree_canopy"
+      ],
+      "vertices": 2330,
+      "triangles": 3432,
+      "sizeBytes": 136988
+    },
+    {
+      "file": "glazed_care_jar.glb",
+      "path": "assets/models/glazed_care_jar.glb",
+      "format": "glTF 2.0 Binary (.glb)",
+      "license": "CC0-1.0 (Original Shahr-e Kandoo Art-Target Sculpted Asset)",
+      "description": "Hero Asset 4 — Plump turquoise hand-painted ceramic jar with separate embossed antique-brass domed lid",
+      "scenes": [
+        "Courtyard",
+        "CareTable",
+        "Festival"
+      ],
+      "nodes": [
+        "jar_body",
+        "jar_balm",
+        "jar_lid"
+      ],
+      "vertices": 597,
+      "triangles": 998,
+      "sizeBytes": 39036
+    },
+    {
+      "file": "courtyard_fountain.glb",
+      "path": "assets/models/courtyard_fountain.glb",
+      "format": "glTF 2.0 Binary (.glb)",
+      "license": "CC0-1.0 (Original Shahr-e Kandoo Art-Target Sculpted Asset)",
+      "description": "Stepped 8-point star-shaped Persian turquoise tiled courtyard pool with central fountain",
+      "scenes": [
+        "Courtyard",
+        "Festival"
+      ],
+      "nodes": [
+        "fountain_basin"
+      ],
+      "vertices": 346,
+      "triangles": 528,
+      "sizeBytes": 24320
+    },
+    {
+      "file": "pottery_workshop.glb",
+      "path": "assets/models/pottery_workshop.glb",
+      "format": "glTF 2.0 Binary (.glb)",
+      "license": "CC0-1.0 (Original Shahr-e Kandoo Art-Target Sculpted Asset)",
+      "description": "Beveled pottery kiln workshop with arched alley door, dome & potter's wheel table",
+      "scenes": [
+        "Courtyard",
+        "Workshop",
+        "Festival"
+      ],
+      "nodes": [
+        "workshop_building"
+      ],
+      "vertices": 1218,
+      "triangles": 2228,
+      "sizeBytes": 79412
+    },
+    {
+      "file": "bazaar_stall.glb",
+      "path": "assets/models/bazaar_stall.glb",
+      "format": "glTF 2.0 Binary (.glb)",
+      "license": "CC0-1.0 (Original Shahr-e Kandoo Art-Target Sculpted Asset)",
+      "description": "Carved wooden Persian pergola & bazaar stall with draped sunlit linen cloth, kilim runner & stacked baskets",
+      "scenes": [
+        "Courtyard",
+        "Bazaar",
+        "Festival"
+      ],
+      "nodes": [
+        "bazaar_pavilion"
+      ],
+      "vertices": 1003,
+      "triangles": 1808,
+      "sizeBytes": 65496
+    },
+    {
+      "file": "persian_lantern.glb",
+      "path": "assets/models/persian_lantern.glb",
+      "format": "glTF 2.0 Binary (.glb)",
+      "license": "CC0-1.0 (Original Shahr-e Kandoo Art-Target Sculpted Asset)",
+      "description": "Pierced globular antique-brass & amber-glass hanging Persian lantern",
+      "scenes": [
+        "Courtyard",
+        "Bazaar",
+        "Festival"
+      ],
+      "nodes": [
+        "lantern_body"
+      ],
+      "vertices": 268,
+      "triangles": 440,
+      "sizeBytes": 17912
+    },
+    {
+      "file": "woven_basket.glb",
+      "path": "assets/models/woven_basket.glb",
+      "format": "glTF 2.0 Binary (.glb)",
+      "license": "CC0-1.0 (Original Shahr-e Kandoo Art-Target Sculpted Asset)",
+      "description": "Flared woven harvest basket with arch handle, bitter oranges & fragrant herbs",
+      "scenes": [
+        "Courtyard",
+        "Garden"
+      ],
+      "nodes": [
+        "basket_full"
+      ],
+      "vertices": 637,
+      "triangles": 964,
+      "sizeBytes": 39836
+    },
+    {
+      "file": "care_table_set.glb",
+      "path": "assets/models/care_table_set.glb",
+      "format": "glTF 2.0 Binary (.glb)",
+      "license": "CC0-1.0 (Original Shahr-e Kandoo Art-Target Sculpted Asset)",
+      "description": "Deeply carved walnut artisan table with woven kilim runner, ceramic bowls, arch brass mirror & companion stool",
+      "scenes": [
+        "Courtyard",
+        "CareTable"
+      ],
+      "nodes": [
+        "care_table",
+        "table_lamp_shade"
+      ],
+      "vertices": 843,
+      "triangles": 1552,
+      "sizeBytes": 56412
+    },
+    {
+      "file": "neighbor_npc.glb",
+      "path": "assets/models/neighbor_npc.glb",
+      "format": "glTF 2.0 Binary (.glb)",
+      "license": "CC0-1.0 (Original Shahr-e Kandoo Art-Target Sculpted Asset)",
+      "description": "Sculpted Persian neighborhood NPC (Bazaar/Garden/Workshop neighbors & Festival guests)",
+      "scenes": [
+        "Courtyard",
+        "Bazaar",
+        "Garden",
+        "Festival"
+      ],
+      "nodes": [
+        "neighbor_figure"
+      ],
+      "vertices": 444,
+      "triangles": 742,
+      "sizeBytes": 30292
+    },
+    {
+      "file": "persian_skyline.glb",
+      "path": "assets/models/persian_skyline.glb",
+      "format": "glTF 2.0 Binary (.glb)",
+      "license": "CC0-1.0 (Original Shahr-e Kandoo Art-Target Sculpted Asset)",
+      "description": "Real 3D distant Persian turquoise dome, twin minarets & cypress horizon silhouette with camera parallax",
+      "scenes": [
+        "Courtyard",
+        "Festival"
+      ],
+      "nodes": [
+        "skyline_backdrop"
+      ],
+      "vertices": 940,
+      "triangles": 1704,
+      "sizeBytes": 59888
+    }
+  ],
+  "textures": [
+    {
+      "file": "tex_courtyard_stone.png",
+      "path": "assets/textures/tex_courtyard_stone.png",
+      "size": "256x256",
+      "license": "CC0-1.0 (Original Shahr-e Kandoo Art-Target Procedural Texture)",
+      "description": "Calm warm sandstone flagstones with soft anti-aliased mortar joints"
+    },
+    {
+      "file": "tex_brick_plaster.png",
+      "path": "assets/textures/tex_brick_plaster.png",
+      "size": "256x256",
+      "license": "CC0-1.0 (Original Shahr-e Kandoo Art-Target Procedural Texture)",
+      "description": "Warm terracotta Iranian brick courses and soft lime mortar"
+    },
+    {
+      "file": "tex_turquoise_tile.png",
+      "path": "assets/textures/tex_turquoise_tile.png",
+      "size": "256x256",
+      "license": "CC0-1.0 (Original Shahr-e Kandoo Art-Target Procedural Texture)",
+      "description": "Anti-moire Persian 8-petal floral turquoise accent tile mosaic"
+    },
+    {
+      "file": "tex_walnut_wood.png",
+      "path": "assets/textures/tex_walnut_wood.png",
+      "size": "256x256",
+      "license": "CC0-1.0 (Original Shahr-e Kandoo Art-Target Procedural Texture)",
+      "description": "Deeply carved Persian walnut wood grain with subtle floral rosette relief"
+    },
+    {
+      "file": "tex_woven_cloth.png",
+      "path": "assets/textures/tex_woven_cloth.png",
+      "size": "256x256",
+      "license": "CC0-1.0 (Original Shahr-e Kandoo Art-Target Procedural Texture)",
+      "description": "Woven Iranian linen textile with gold embroidered floral hem detail"
+    },
+    {
+      "file": "tex_glazed_ceramic.png",
+      "path": "assets/textures/tex_glazed_ceramic.png",
+      "size": "256x256",
+      "license": "CC0-1.0 (Original Shahr-e Kandoo Art-Target Procedural Texture)",
+      "description": "Hand-painted Persian glazed ceramic with cream-gold filigree band"
+    },
+    {
+      "file": "tex_foliage_bark.png",
+      "path": "assets/textures/tex_foliage_bark.png",
+      "size": "256x256",
+      "license": "CC0-1.0 (Original Shahr-e Kandoo Art-Target Procedural Texture)",
+      "description": "Deep citrus leaf vein & organic bark texture"
+    }
+  ]
+}

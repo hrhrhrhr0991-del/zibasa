@@ -1,0 +1,6 @@
+{
+  "name": "شهر کندو",
+  "description": "بازی موبایل سه‌بعدی و فارسی شهر کندو: شبیه‌ساز سبک زندگی محله، میز مراقبت سه‌بعدی و راه‌اندازی جشنواره محله.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
