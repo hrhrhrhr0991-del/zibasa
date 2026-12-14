@@ -115,24 +115,24 @@ def generate_textures():
 
     # 1. Calm, Readable Sandstone Courtyard Flagstones (gentle low-contrast joints — calm under avatar!)
     def stone_px(u, v, x, y):
-        row = int(v * 3)
+        row = int(v * 2)
         u_shift = (u + (0.45 if row % 2 == 1 else 0.0)) % 1.0
-        tile_u = (u_shift * 3.0) % 1.0
-        tile_v = (v * 3.0) % 1.0
-        col = int(u_shift * 3)
-        n = fbm(u, v, 6, 11)
-        grain = fbm(u, v, 16, 29)
-        jitter = (n - 0.5) * 0.025
+        tile_u = (u_shift * 2.0) % 1.0
+        tile_v = (v * 2.0) % 1.0
+        col = int(u_shift * 2)
+        n = fbm(u, v, 5, 11)
+        grain = fbm(u, v, 12, 29)
+        jitter = (n - 0.5) * 0.018
         edge = min(tile_u + jitter, 1.0 - tile_u - jitter, tile_v + jitter, 1.0 - tile_v - jitter)
-        # Soft anti-aliased mortar transition (prevents crisp flickering lines at distance)
-        mortar_blend = max(0.0, min(1.0, (0.045 - edge) / 0.032))
-        tone = (hash2d(col, row, 7) - 0.5) * 0.06
-        r_stone = 0.82 + tone + (n - 0.5) * 0.06 + (grain - 0.5) * 0.025
-        g_stone = 0.75 + tone * 0.88 + (n - 0.5) * 0.05 + (grain - 0.5) * 0.02
-        b_stone = 0.67 + tone * 0.75 + (n - 0.5) * 0.045 + (grain - 0.5) * 0.02
-        r_seam = 0.64 + grain * 0.03
-        g_seam = 0.59 + grain * 0.03
-        b_seam = 0.53 + grain * 0.025
+        # Very soft wide-joint sandstone transition (calm walking surface without harsh grid)
+        mortar_blend = max(0.0, min(1.0, (0.032 - edge) / 0.028)) * 0.55
+        tone = (hash2d(col, row, 7) - 0.5) * 0.04
+        r_stone = 0.80 + tone + (n - 0.5) * 0.045 + (grain - 0.5) * 0.02
+        g_stone = 0.74 + tone * 0.88 + (n - 0.5) * 0.04 + (grain - 0.5) * 0.018
+        b_stone = 0.66 + tone * 0.75 + (n - 0.5) * 0.035 + (grain - 0.5) * 0.015
+        r_seam = 0.68 + grain * 0.02
+        g_seam = 0.63 + grain * 0.02
+        b_seam = 0.56 + grain * 0.02
         r = r_stone * (1.0 - mortar_blend) + r_seam * mortar_blend
         g = g_stone * (1.0 - mortar_blend) + g_seam * mortar_blend
         b = b_stone * (1.0 - mortar_blend) + b_seam * mortar_blend
@@ -200,42 +200,33 @@ def generate_textures():
 
     make_tex("tex_turquoise_tile.png", "Anti-moire Persian 8-petal floral turquoise accent tile mosaic", tile_px)
 
-    # 4. Deeply Carved Antique Walnut Wood with Rosette Relief Panels
+    # 4. Deeply Carved Antique Walnut Wood with Clear Grain Contrast
     def wood_px(u, v, x, y):
-        warp = fbm(u, v, 6, 101) * 0.22
-        ring = math.sin((u * 12.0 + warp * 7.0) * math.pi * 2.0) * 0.5 + 0.5
-        fine = fbm(u * 2.0, v * 0.5, 16, 109)
-        # Subtle carved rosette relief pattern inside wood panels
-        pu = (u * 2.0) % 1.0 - 0.5
-        pv = (v * 2.0) % 1.0 - 0.5
-        pr = math.hypot(pu, pv)
-        pang = math.atan2(pv, pu)
-        carve = 0.0
-        if 0.10 < pr < 0.36:
-            carve = math.sin(pang * 8.0) * 0.07
-        border = -0.10 if (abs(pu) > 0.43 or abs(pv) > 0.43) else 0.0
-        r = max(0.12, 0.44 + ring * 0.14 + (fine - 0.5) * 0.06 + carve + border)
-        g = max(0.08, 0.27 + ring * 0.10 + (fine - 0.5) * 0.05 + carve * 0.7 + border * 0.7)
-        b = max(0.05, 0.15 + ring * 0.06 + (fine - 0.5) * 0.04 + carve * 0.4 + border * 0.4)
+        warp = fbm(u, v, 5, 101) * 0.26
+        ring = math.sin((u * 10.0 + warp * 6.0) * math.pi * 2.0) * 0.5 + 0.5
+        plank_seam = 1.0 - max(0.0, min(1.0, (0.022 - min(v % 0.5, 0.5 - (v % 0.5))) / 0.018)) * 0.24
+        fine = fbm(u * 2.5, v * 0.5, 16, 109)
+        r = max(0.10, (0.36 + ring * 0.18 + (fine - 0.5) * 0.07) * plank_seam)
+        g = max(0.06, (0.21 + ring * 0.11 + (fine - 0.5) * 0.05) * plank_seam)
+        b = max(0.04, (0.11 + ring * 0.06 + (fine - 0.5) * 0.04) * plank_seam)
         return (r, g, b)
 
-    make_tex("tex_walnut_wood.png", "Deeply carved Persian walnut wood grain with subtle floral rosette relief", wood_px)
+    make_tex("tex_walnut_wood.png", "Rich Persian walnut wood grain with warm plank contrast", wood_px)
 
-    # 5. Woven Persian Textile & Embroidered Border Pattern
+    # 5. Woven Persian Textile & Matte Linen Weave
     def cloth_px(u, v, x, y):
-        warp = math.sin(u * 46.0 * math.pi * 2.0) * 0.5 + 0.5
-        weft = math.sin(v * 46.0 * math.pi * 2.0) * 0.5 + 0.5
+        warp = math.sin(u * 38.0 * math.pi * 2.0) * 0.5 + 0.5
+        weft = math.sin(v * 38.0 * math.pi * 2.0) * 0.5 + 0.5
         weave = warp * 0.5 + weft * 0.5
-        n = fbm(u, v, 10, 131)
-        # Subtle gold-terracotta embroidered floral hem band near v=0.14..0.24
-        if 0.13 < v < 0.23:
-            motif = math.sin(u * 14.0 * math.pi * 2.0) * math.sin((v - 0.13) * 10.0 * math.pi)
+        n = fbm(u, v, 8, 131)
+        if 0.14 < v < 0.22:
+            motif = math.sin(u * 12.0 * math.pi * 2.0) * math.sin((v - 0.14) * 12.5 * math.pi)
             if motif > 0.35:
-                return (0.95, 0.76, 0.38)
-        base = 0.87 + (weave - 0.5) * 0.10 + (n - 0.5) * 0.06
+                return (0.90, 0.72, 0.36)
+        base = 0.85 + (weave - 0.5) * 0.14 + (n - 0.5) * 0.06
         return (base, base * 0.985, base * 0.955)
 
-    make_tex("tex_woven_cloth.png", "Woven Iranian linen textile with gold embroidered floral hem detail", cloth_px)
+    make_tex("tex_woven_cloth.png", "Matte woven Iranian linen textile with subtle embroidered hem", cloth_px)
 
     # 6. Hand-Painted Turquoise/Gold Glazed Ceramic Motif (for Care Jar & Niche Vases)
     def ceramic_px(u, v, x, y):
@@ -323,54 +314,105 @@ class PrimitiveBuilder:
         self.add_tri(i0, i1, i2)
         self.add_tri(i0, i2, i3)
 
-    def add_beveled_box(self, cx, cy, cz, sx, sy, sz, bevel=0.04, col=(1.0, 1.0, 1.0, 1.0), uv_tile=1.0):
+    def _planar_uv(self, p, normal, center, uv_tile=1.0, uv_mode="box"):
+        if uv_mode == "plaster":
+            # Map cleanly inside the calm interior grain of sandstone slab [0.10..0.34] -> zero grid stripes on walls!
+            nx, ny, nz = abs(normal[0]), abs(normal[1]), abs(normal[2])
+            if ny >= nx and ny >= nz:
+                ax, ay = p[0] - center[0], p[2] - center[2]
+            elif nx >= nz:
+                ax, ay = p[2] - center[2], p[1] - center[1]
+            else:
+                ax, ay = p[0] - center[0], p[1] - center[1]
+            u = 0.22 + 0.11 * math.sin(ax * 0.9)
+            v = 0.22 + 0.11 * math.cos(ay * 0.9)
+            return (u, v)
+
+        nx, ny, nz = abs(normal[0]), abs(normal[1]), abs(normal[2])
+        scale = 0.5 * uv_tile
+        if ny >= nx and ny >= nz:
+            return ((p[0] - center[0]) * scale + 0.5, (p[2] - center[2]) * scale + 0.5)
+        elif nx >= nz:
+            return ((p[2] - center[2]) * scale + 0.5, (p[1] - center[1]) * scale + 0.5)
+        else:
+            return ((p[0] - center[0]) * scale + 0.5, (p[1] - center[1]) * scale + 0.5)
+
+    def _emit_uv_quad(self, p0, p1, p2, p3, c0, c1, c2, c3, center, uv_tile=1.0, uv_mode="box"):
+        n = v_norm(v_cross(v_sub(p1, p0), v_sub(p2, p0)))
+        uv0 = self._planar_uv(p0, n, center, uv_tile, uv_mode)
+        uv1 = self._planar_uv(p1, n, center, uv_tile, uv_mode)
+        uv2 = self._planar_uv(p2, n, center, uv_tile, uv_mode)
+        uv3 = self._planar_uv(p3, n, center, uv_tile, uv_mode)
+        i0 = self.add_vertex(p0, n, uv0, c0)
+        i1 = self.add_vertex(p1, n, uv1, c1)
+        i2 = self.add_vertex(p2, n, uv2, c2)
+        i3 = self.add_vertex(p3, n, uv3, c3)
+        self.add_tri(i0, i1, i2)
+        self.add_tri(i0, i2, i3)
+
+    def add_beveled_box(self, cx, cy, cz, sx, sy, sz, bevel=0.04, col=(1.0, 1.0, 1.0, 1.0), uv_tile=1.0, uv_mode="box"):
         hx, hy, hz = sx * 0.5, sy * 0.5, sz * 0.5
         b = min(bevel, hx * 0.35, hy * 0.35, hz * 0.35)
         ix, iy, iz = hx - b, hy - b, hz - b
+        center = (cx, cy, cz)
         rings_y = [
-            (cy - hy, ix, iz, 0.0, 0.87),
-            (cy - iy, hx, hz, 0.15, 0.95),
-            (cy + iy, hx, hz, 0.85, 1.00),
-            (cy + hy, ix, iz, 1.0, 1.03),
+            (cy - hy, ix, iz, 0.87),
+            (cy - iy, hx, hz, 0.95),
+            (cy + iy, hx, hz, 1.00),
+            (cy + hy, ix, iz, 1.03),
         ]
-        ring_indices = []
-        for ry, rx, rz, v_coord, shade in rings_y:
+        ring_pts = []
+        ring_cols = []
+        for ry, rx, rz, shade in rings_y:
+            bx = min(b * 0.5, rx * 0.4)
+            bz = min(b * 0.5, rz * 0.4)
             pts = [
-                (cx - rx + b * 0.5, ry, cz + rz),
-                (cx + rx - b * 0.5, ry, cz + rz),
-                (cx + rx, ry, cz + rz - b * 0.5),
-                (cx + rx, ry, cz - rz + b * 0.5),
-                (cx + rx - b * 0.5, ry, cz - rz),
-                (cx - rx + b * 0.5, ry, cz - rz),
-                (cx - rx, ry, cz - rz + b * 0.5),
-                (cx - rx, ry, cz + rz - b * 0.5),
+                (cx - rx + bx, ry, cz + rz),
+                (cx + rx - bx, ry, cz + rz),
+                (cx + rx, ry, cz + rz - bz),
+                (cx + rx, ry, cz - rz + bz),
+                (cx + rx - bx, ry, cz - rz),
+                (cx - rx + bx, ry, cz - rz),
+                (cx - rx, ry, cz - rz + bz),
+                (cx - rx, ry, cz + rz - bz),
             ]
             c_sh = (min(1.0, col[0] * shade), min(1.0, col[1] * shade), min(1.0, col[2] * shade), col[3])
-            idxs = []
-            for k, p in enumerate(pts):
-                n = v_norm((p[0] - cx, (ry - cy) * 0.65, p[2] - cz))
-                idxs.append(self.add_vertex(p, n, (k / 8.0 * uv_tile * 2.0, v_coord * uv_tile), c_sh))
-            ring_indices.append(idxs)
+            ring_pts.append(pts)
+            ring_cols.append(c_sh)
 
-        for r in range(len(ring_indices) - 1):
-            r0 = ring_indices[r]
-            r1 = ring_indices[r + 1]
+        for r in range(len(ring_pts) - 1):
+            p_r0 = ring_pts[r]
+            p_r1 = ring_pts[r + 1]
+            c0 = ring_cols[r]
+            c1 = ring_cols[r + 1]
             for k in range(8):
                 kn = (k + 1) % 8
-                self.add_tri(r0[k], r0[kn], r1[kn])
-                self.add_tri(r0[k], r1[kn], r1[k])
+                self._emit_uv_quad(p_r0[k], p_r0[kn], p_r1[kn], p_r1[k], c0, c0, c1, c1, center, uv_tile, uv_mode)
 
-        top_c = self.add_vertex((cx, cy + hy, cz), (0, 1, 0), (0.5, 0.5), col)
-        top_r = ring_indices[-1]
+        top_n = (0.0, 1.0, 0.0)
+        top_c_pt = (cx, cy + hy, cz)
+        top_c = self.add_vertex(top_c_pt, top_n, self._planar_uv(top_c_pt, top_n, center, uv_tile, uv_mode), col)
+        top_pts = ring_pts[-1]
+        top_ring = [
+            self.add_vertex(p, top_n, self._planar_uv(p, top_n, center, uv_tile, uv_mode), col)
+            for p in top_pts
+        ]
         for k in range(8):
             kn = (k + 1) % 8
-            self.add_tri(top_c, top_r[k], top_r[kn])
+            self.add_tri(top_c, top_ring[k], top_ring[kn])
 
-        bot_c = self.add_vertex((cx, cy - hy, cz), (0, -1, 0), (0.5, 0.5), (col[0]*0.8, col[1]*0.8, col[2]*0.8, col[3]))
-        bot_r = ring_indices[0]
+        bot_n = (0.0, -1.0, 0.0)
+        bot_col = (col[0] * 0.8, col[1] * 0.8, col[2] * 0.8, col[3])
+        bot_c_pt = (cx, cy - hy, cz)
+        bot_c = self.add_vertex(bot_c_pt, bot_n, self._planar_uv(bot_c_pt, bot_n, center, uv_tile, uv_mode), bot_col)
+        bot_pts = ring_pts[0]
+        bot_ring = [
+            self.add_vertex(p, bot_n, self._planar_uv(p, bot_n, center, uv_tile, uv_mode), bot_col)
+            for p in bot_pts
+        ]
         for k in range(8):
             kn = (k + 1) % 8
-            self.add_tri(bot_c, bot_r[kn], bot_r[k])
+            self.add_tri(bot_c, bot_ring[kn], bot_ring[k])
 
     def add_lathe(self, profile, segments=20, offset=(0.0, 0.0, 0.0), scale=(1.0, 1.0, 1.0),
                   col_fn=None, cap_bottom=True, cap_top=True, radius_mod_fn=None):
@@ -519,34 +561,75 @@ class PrimitiveBuilder:
                                         stacks=4, slices=7, col=c, deform_fn=leaf_deform)
 
     def add_pointed_persian_arch_wall(self, cx, cz, width, height, depth, arch_w, arch_h,
-                                      col=(0.94, 0.86, 0.77, 1.0), facing_axis="z", uv_tile=1.5):
+                                      col=(0.94, 0.86, 0.77, 1.0), facing_axis="z", uv_tile=1.5, base_y=0.0, uv_mode="box"):
         pillar_w = (width - arch_w) * 0.5
+        spring_y = base_y + (arch_h - base_y) * 0.56
+        apex_y = arch_h
+        hz = depth * 0.5
+        zf = cz + hz
+        zb = cz - hz
+        center = (cx, (base_y + height) * 0.5, cz)
+
         if facing_axis == "z":
-            self.add_beveled_box(cx - (arch_w * 0.5 + pillar_w * 0.5), height * 0.5, cz,
-                                 pillar_w, height, depth, bevel=0.03, col=col, uv_tile=uv_tile)
-            self.add_beveled_box(cx + (arch_w * 0.5 + pillar_w * 0.5), height * 0.5, cz,
-                                 pillar_w, height, depth, bevel=0.03, col=col, uv_tile=uv_tile)
-            spring_y = arch_h * 0.56
-            apex_y = arch_h
-            steps = 6
-            for side in (-1, 1):
+            pillar_h = max(0.04, spring_y - base_y)
+            pillar_cy = base_y + pillar_h * 0.5
+            self.add_beveled_box(cx - (arch_w * 0.5 + pillar_w * 0.5), pillar_cy, cz,
+                                 pillar_w, pillar_h, depth, bevel=0.02, col=col, uv_tile=uv_tile, uv_mode=uv_mode)
+            self.add_beveled_box(cx + (arch_w * 0.5 + pillar_w * 0.5), pillar_cy, cz,
+                                 pillar_w, pillar_h, depth, bevel=0.02, col=col, uv_tile=uv_tile, uv_mode=uv_mode)
+
+            steps = 8
+            for side in (-1.0, 1.0):
+                outer_x = cx + side * width * 0.5
+                inner_x0 = cx + side * arch_w * 0.5
+
+                # Side outer triangle connecting pillar top to top-outer corner
+                p_in = (inner_x0, spring_y, zf)
+                p_out_bot = (outer_x, spring_y, zf)
+                p_out_top = (outer_x, height, zf)
+                b_in = (inner_x0, spring_y, zb)
+                b_out_bot = (outer_x, spring_y, zb)
+                b_out_top = (outer_x, height, zb)
+
+                def emit_tri_oriented(a, b, c, n_hint):
+                    fn = v_norm(v_cross(v_sub(b, a), v_sub(c, a)))
+                    dot = fn[0] * n_hint[0] + fn[1] * n_hint[1] + fn[2] * n_hint[2]
+                    pts = (a, b, c) if dot >= 0.0 else (a, c, b)
+                    nn = fn if dot >= 0.0 else (-fn[0], -fn[1], -fn[2])
+                    i0 = self.add_vertex(pts[0], nn, self._planar_uv(pts[0], nn, center, uv_tile, uv_mode), col)
+                    i1 = self.add_vertex(pts[1], nn, self._planar_uv(pts[1], nn, center, uv_tile, uv_mode), col)
+                    i2 = self.add_vertex(pts[2], nn, self._planar_uv(pts[2], nn, center, uv_tile, uv_mode), col)
+                    self.add_tri(i0, i1, i2)
+
+                def emit_quad_oriented(a, b, c, d, n_hint):
+                    emit_tri_oriented(a, b, c, n_hint)
+                    emit_tri_oriented(a, c, d, n_hint)
+
+                emit_tri_oriented(p_in, p_out_bot, p_out_top, (0.0, 0.0, 1.0))
+                emit_tri_oriented(b_in, b_out_top, b_out_bot, (0.0, 0.0, -1.0))
+                # Outer side face above pillar
+                emit_quad_oriented(p_out_bot, b_out_bot, b_out_top, p_out_top, (side, 0.0, 0.0))
+
+                # Strictly disjoint arch spandrel strips from curve up to top edge (y = height)
                 for s in range(steps):
                     t0 = s / float(steps)
                     t1 = (s + 1) / float(steps)
-                    x0 = cx + side * (arch_w * 0.5) * (1.0 - t0 * t0 * 0.92)
-                    x1 = cx + side * (arch_w * 0.5) * (1.0 - t1 * t1 * 0.92)
+                    x0 = cx + side * (arch_w * 0.5) * (1.0 - t0 * t0)
+                    x1 = cx + side * (arch_w * 0.5) * (1.0 - t1 * t1)
                     y0 = spring_y + (apex_y - spring_y) * math.sin(t0 * math.pi * 0.5)
                     y1 = spring_y + (apex_y - spring_y) * math.sin(t1 * math.pi * 0.5)
-                    seg_x = (x0 + x1) * 0.5
-                    seg_w = abs(x1 - x0) + 0.08
-                    seg_top = height
-                    seg_bot = min(y0, y1)
-                    if seg_top > seg_bot + 0.02:
-                        self.add_beveled_box(seg_x, (seg_top + seg_bot) * 0.5, cz,
-                                             seg_w, seg_top - seg_bot, depth, bevel=0.02, col=col, uv_tile=uv_tile)
-            if height > apex_y + 0.05:
-                self.add_beveled_box(cx, (height + apex_y) * 0.5, cz,
-                                     arch_w + 0.14, height - apex_y, depth, bevel=0.03, col=col, uv_tile=uv_tile)
+                    ox0 = cx + side * (width * 0.5) * (1.0 - t0)
+                    ox1 = cx + side * (width * 0.5) * (1.0 - t1)
+
+                    # Front & back arch spandrel quads (disjoint & flush!)
+                    emit_quad_oriented((x0, y0, zf), (x1, y1, zf), (ox1, height, zf), (ox0, height, zf), (0.0, 0.0, 1.0))
+                    emit_quad_oriented((x0, y0, zb), (ox0, height, zb), (ox1, height, zb), (x1, y1, zb), (0.0, 0.0, -1.0))
+
+                    # Top horizontal closure edge
+                    emit_quad_oriented((ox0, height, zf), (ox1, height, zf), (ox1, height, zb), (ox0, height, zb), (0.0, 1.0, 0.0))
+
+                    # Smooth inner pointed arch soffit facing inward into opening
+                    emit_quad_oriented((x0, y0, zf), (x0, y0, zb), (x1, y1, zb), (x1, y1, zf), (-side * 0.45, -0.85, 0.0))
 
 
 class GlbModelBuilder:
@@ -712,17 +795,17 @@ class GlbModelBuilder:
 
 def build_avatar_glb():
     m = GlbModelBuilder()
-    m.define_material("cloth_tunic", (0.98, 0.98, 0.98, 1.0), roughness=0.84, metallic=0.0, texture_key="tex_woven_cloth")
-    m.define_material("cloth_sleeves", (0.94, 0.89, 0.80, 1.0), roughness=0.86, metallic=0.0, texture_key="tex_woven_cloth")
-    m.define_material("cloth_sash", (0.86, 0.64, 0.34, 1.0), roughness=0.82, metallic=0.0, texture_key="tex_woven_cloth")
-    m.define_material("cloth_headwrap", (0.96, 0.94, 0.94, 1.0), roughness=0.82, metallic=0.0, texture_key="tex_woven_cloth")
+    m.define_material("cloth_tunic", (0.98, 0.98, 0.98, 1.0), roughness=0.92, metallic=0.0, texture_key="tex_woven_cloth")
+    m.define_material("cloth_sleeves", (0.94, 0.89, 0.80, 1.0), roughness=0.92, metallic=0.0, texture_key="tex_woven_cloth")
+    m.define_material("cloth_sash", (0.86, 0.64, 0.34, 1.0), roughness=0.88, metallic=0.0, texture_key="tex_woven_cloth")
+    m.define_material("cloth_headwrap", (0.96, 0.94, 0.94, 1.0), roughness=0.90, metallic=0.0, texture_key="tex_woven_cloth")
     m.define_material("skin_warm", (0.94, 0.76, 0.62, 1.0), roughness=0.64, metallic=0.0, texture_key="tex_glazed_ceramic")
-    m.define_material("hair_espresso", (0.16, 0.11, 0.09, 1.0), roughness=0.72, metallic=0.0, texture_key="tex_woven_cloth")
+    m.define_material("hair_espresso", (0.16, 0.11, 0.09, 1.0), roughness=0.76, metallic=0.0, texture_key="tex_woven_cloth")
     m.define_material("face_detail", (0.13, 0.09, 0.07, 1.0), roughness=0.25, metallic=0.0, texture_key="tex_glazed_ceramic")
     m.define_material("eye_catchlight", (1.0, 0.98, 0.94, 1.0), roughness=0.10, metallic=0.0,
-                      emissive=(0.4, 0.38, 0.34), texture_key="tex_glazed_ceramic")
-    m.define_material("trousers_dark", (0.46, 0.36, 0.30, 1.0), roughness=0.88, metallic=0.0, texture_key="tex_woven_cloth")
-    m.define_material("shoe_giveh", (0.38, 0.24, 0.14, 1.0), roughness=0.68, metallic=0.0, texture_key="tex_walnut_wood")
+                      emissive=(0.35, 0.34, 0.30), texture_key="tex_glazed_ceramic")
+    m.define_material("trousers_dark", (0.46, 0.36, 0.30, 1.0), roughness=0.92, metallic=0.0, texture_key="tex_woven_cloth")
+    m.define_material("shoe_giveh", (0.38, 0.24, 0.14, 1.0), roughness=0.58, metallic=0.0, texture_key="tex_walnut_wood")
 
     # Node 1: torso_robe — Flared embroidered Persian artisan vest/tunic + braided belt + tool pouches + draped scarf shoulders
     p_tunic = PrimitiveBuilder("cloth_tunic")
@@ -801,26 +884,25 @@ def build_avatar_glb():
     p_scarf.add_lathe(scarf_hood, segments=18, offset=(0.0, 0.0, -0.055), scale=(1.04, 1.0, 1.04))
     m.add_node("head_face", [p_skin, p_face, p_catch, p_hair, p_scarf], translation=(0.0, 1.10, 0.0))
 
-    # Nodes 3 & 4: Articulated Arms with cream rolled-up linen sleeves + warm bare forearms & hands
+    # Nodes 3 & 4: Articulated Arms with relaxed natural bend away from tunic + rolled linen cuffs
     for side_name, sx_sign in (("arm_left", -1.0), ("arm_right", 1.0)):
         p_sleeve = PrimitiveBuilder("cloth_sleeves")
         p_sleeve.add_tube([
-            ((0.0, 0.0, 0.0), 0.072),
-            ((sx_sign * 0.03, -0.14, 0.01), 0.068),
-            ((sx_sign * 0.035, -0.19, 0.02), 0.074),  # rolled linen cuff
+            ((0.0, 0.0, 0.0), 0.070),
+            ((sx_sign * 0.045, -0.13, 0.015), 0.066),
+            ((sx_sign * 0.055, -0.19, 0.03), 0.072),  # rolled linen cuff
         ], segments=10)
         p_forearm = PrimitiveBuilder("skin_warm")
         p_forearm.add_tube([
-            ((sx_sign * 0.035, -0.18, 0.02), 0.048),
-            ((sx_sign * 0.045, -0.31, 0.05), 0.042),
+            ((sx_sign * 0.055, -0.18, 0.03), 0.046),
+            ((sx_sign * 0.068, -0.31, 0.075), 0.040),
         ], segments=10)
-        p_forearm.add_sculpted_ellipsoid(sx_sign * 0.045, -0.36, 0.06, 0.044, 0.052, 0.042, stacks=6, slices=10)
+        p_forearm.add_sculpted_ellipsoid(sx_sign * 0.070, -0.36, 0.088, 0.042, 0.050, 0.042, stacks=6, slices=10)
         m.add_node(side_name, [p_sleeve, p_forearm], translation=(sx_sign * 0.24, 0.96, 0.0))
 
-    # Nodes 5 & 6: Pleated warm taupe harem trousers + brown laced artisan boots!
+    # Nodes 5 & 6: Pleated warm taupe harem trousers + brown laced artisan boots (sole flush at local y = -0.480 -> world 0.00!)
     for side_name, sx_sign in (("leg_left", -1.0), ("leg_right", 1.0)):
         p_leg = PrimitiveBuilder("trousers_dark")
-        # Billowing pleated harem trouser silhouette tapering cleanly at ankle
         p_leg.add_tube([
             ((0.0, 0.0, 0.0), 0.095),
             ((0.0, -0.14, 0.0), 0.115),
@@ -829,7 +911,7 @@ def build_avatar_glb():
         ], segments=10)
         p_boot = PrimitiveBuilder("shoe_giveh")
         p_boot.add_tube([((0.0, -0.35, 0.0), 0.058), ((0.0, -0.43, 0.01), 0.056)], segments=8)
-        p_boot.add_sculpted_ellipsoid(0.0, -0.44, 0.048, 0.060, 0.046, 0.108, stacks=6, slices=10)
+        p_boot.add_sculpted_ellipsoid(0.0, -0.436, 0.048, 0.060, 0.044, 0.108, stacks=6, slices=10)
         m.add_node(side_name, [p_leg, p_boot], translation=(sx_sign * 0.10, 0.48, 0.0))
 
     path = os.path.join(MODELS_DIR, "avatar_artisan.glb")
@@ -853,49 +935,49 @@ def build_home_cutaway_glb():
       y = 1.78..1.86, z = -1.02..-0.42 : Cutaway timber rafters strictly below cornice & clear of back wall
     """
     m = GlbModelBuilder()
-    m.define_material("stone_porch", (0.94, 0.88, 0.80, 1.0), roughness=0.84, metallic=0.0, texture_key="tex_courtyard_stone")
-    m.define_material("brick_coping", (0.95, 0.88, 0.82, 1.0), roughness=0.86, metallic=0.0, texture_key="tex_brick_plaster")
-    m.define_material("peach_stucco", (0.95, 0.86, 0.76, 1.0), roughness=0.90, metallic=0.0, texture_key="tex_courtyard_stone")
-    m.define_material("turquoise_spandrel", (0.96, 0.98, 0.98, 1.0), roughness=0.38, metallic=0.03, texture_key="tex_turquoise_tile")
-    m.define_material("rafter_wood", (0.76, 0.64, 0.54, 1.0), roughness=0.78, metallic=0.0, texture_key="tex_walnut_wood")
-    m.define_material("niche_vase_blue", (0.94, 0.96, 0.98, 1.0), roughness=0.28, metallic=0.05, texture_key="tex_turquoise_tile")
-    m.define_material("niche_vase_teal", (0.18, 0.58, 0.58, 1.0), roughness=0.28, metallic=0.05, texture_key="tex_glazed_ceramic")
-    m.define_material("geranium_leaf", (0.20, 0.50, 0.24, 1.0), roughness=0.80, metallic=0.0, texture_key="tex_foliage_bark")
-    m.define_material("geranium_pink", (0.94, 0.36, 0.52, 1.0), roughness=0.62, metallic=0.0, texture_key="tex_woven_cloth")
-    m.define_material("sunset_glass", (0.96, 0.80, 0.48, 0.90), roughness=0.24, metallic=0.04,
-                      emissive=(0.24, 0.16, 0.05), texture_key="tex_glazed_ceramic", alpha_mode="BLEND")
+    m.define_material("stone_porch", (0.92, 0.86, 0.78, 1.0), roughness=0.88, metallic=0.0, texture_key="tex_courtyard_stone")
+    m.define_material("brick_coping", (0.95, 0.88, 0.82, 1.0), roughness=0.88, metallic=0.0, texture_key="tex_brick_plaster")
+    m.define_material("peach_stucco", (0.94, 0.84, 0.74, 1.0), roughness=0.92, metallic=0.0, texture_key="tex_courtyard_stone")
+    m.define_material("turquoise_spandrel", (0.96, 0.98, 0.98, 1.0), roughness=0.22, metallic=0.06, texture_key="tex_turquoise_tile")
+    m.define_material("rafter_wood", (0.74, 0.62, 0.52, 1.0), roughness=0.54, metallic=0.0, texture_key="tex_walnut_wood")
+    m.define_material("niche_vase_blue", (0.94, 0.96, 0.98, 1.0), roughness=0.18, metallic=0.06, texture_key="tex_turquoise_tile")
+    m.define_material("niche_vase_teal", (0.18, 0.58, 0.58, 1.0), roughness=0.16, metallic=0.08, texture_key="tex_glazed_ceramic")
+    m.define_material("geranium_leaf", (0.20, 0.50, 0.24, 1.0), roughness=0.82, metallic=0.0, texture_key="tex_foliage_bark")
+    m.define_material("geranium_pink", (0.94, 0.36, 0.52, 1.0), roughness=0.86, metallic=0.0, texture_key="tex_woven_cloth")
+    m.define_material("sunset_glass", (0.92, 0.76, 0.46, 0.86), roughness=0.20, metallic=0.04,
+                      emissive=(0.12, 0.08, 0.02), texture_key="tex_glazed_ceramic", alpha_mode="BLEND")
 
-    # Warm limestone tiled studio floor & low threshold curb (y = 0.00..0.16)
+    # Flush beveled limestone studio floor threshold (y = 0.00..0.03) — avatar boots stand firmly without sinking!
     p_porch = PrimitiveBuilder("stone_porch")
-    p_porch.add_beveled_box(0.0, 0.08, 0.0, 3.44, 0.16, 2.84, bevel=0.035, uv_tile=1.6)
-    p_porch.add_beveled_box(1.88, 0.04, 0.15, 0.32, 0.08, 1.65, bevel=0.02)
+    p_porch.add_beveled_box(0.0, 0.015, 0.0, 3.44, 0.03, 2.84, bevel=0.012, uv_tile=1.2)
+    p_porch.add_beveled_box(1.88, 0.010, 0.15, 0.32, 0.02, 1.65, bevel=0.008, uv_tile=1.0)
 
-    # Warm peach-cream stucco back & left walls (strictly y = 0.16..1.90, zero overlap with cornice or window glass!)
+    # Warm peach-cream smooth lime stucco back & left walls (y = 0.03..1.90, plaster UVs = zero stripes/grid!)
     p_stucco = PrimitiveBuilder("peach_stucco")
-    # Back wall: x in [-1.46, 1.68], z in [-1.40, -1.16] (cleanly abuts left wall at x = -1.46 without intersecting!)
-    p_stucco.add_beveled_box(0.11, 1.03, -1.28, 3.14, 1.74, 0.24, bevel=0.035, uv_tile=1.5)
+    # Back wall: x in [-1.46, 1.68], z in [-1.40, -1.16]
+    p_stucco.add_beveled_box(0.11, 0.965, -1.28, 3.14, 1.87, 0.24, bevel=0.030, uv_tile=1.0, uv_mode="plaster")
     # Left wall split cleanly around open sunset window bay (z in [-0.34, 0.46], y in [0.92, 1.68])
-    p_stucco.add_beveled_box(-1.58, 1.03, -0.87, 0.24, 1.74, 1.06, bevel=0.035, uv_tile=1.2)
-    p_stucco.add_beveled_box(-1.58, 1.03, 0.93, 0.24, 1.74, 0.94, bevel=0.035, uv_tile=1.2)
-    p_stucco.add_beveled_box(-1.58, 0.54, 0.06, 0.24, 0.76, 0.80, bevel=0.03, uv_tile=1.0)
-    p_stucco.add_beveled_box(-1.58, 1.79, 0.06, 0.24, 0.22, 0.80, bevel=0.025, uv_tile=1.0)
+    p_stucco.add_beveled_box(-1.58, 0.965, -0.87, 0.24, 1.87, 1.06, bevel=0.030, uv_tile=1.0, uv_mode="plaster")
+    p_stucco.add_beveled_box(-1.58, 0.965, 0.93, 0.24, 1.87, 0.94, bevel=0.030, uv_tile=1.0, uv_mode="plaster")
+    p_stucco.add_beveled_box(-1.58, 0.475, 0.06, 0.24, 0.89, 0.80, bevel=0.025, uv_tile=1.0, uv_mode="plaster")
+    p_stucco.add_beveled_box(-1.58, 1.79, 0.06, 0.24, 0.22, 0.80, bevel=0.022, uv_tile=1.0, uv_mode="plaster")
 
-    # Signature Pointed Persian Arch Spandrel (strictly proud of back wall at z=-1.14..-1.04, y=0.16..1.88)
+    # Signature Pointed Persian Arch Spandrel (strictly proud of back wall at z=-1.14..-1.04, y=0.03..1.88)
     p_tile = PrimitiveBuilder("turquoise_spandrel")
-    p_tile.add_pointed_persian_arch_wall(0.08, -1.09, 3.06, 1.88, 0.10, 2.18, 1.66, col=(1, 1, 1, 1), uv_tile=1.6)
-    # Narrow turquoise accent cornice frieze strictly ABOVE stucco (y = 1.90..2.08, zero overlap!)
-    p_tile.add_beveled_box(0.12, 1.99, -1.25, 3.16, 0.18, 0.28, bevel=0.025, uv_tile=1.8)
-    p_tile.add_beveled_box(-1.58, 1.99, 0.0, 0.28, 0.18, 2.80, bevel=0.025, uv_tile=1.6)
+    p_tile.add_pointed_persian_arch_wall(0.08, -1.09, 3.06, 1.88, 0.10, 2.18, 1.66, col=(1, 1, 1, 1), uv_tile=1.4, base_y=0.03)
+    # Narrow turquoise accent cornice frieze strictly ABOVE stucco (y = 1.90..2.08, zero overlap & distortion-free UVs!)
+    p_tile.add_beveled_box(0.12, 1.99, -1.25, 3.16, 0.18, 0.28, bevel=0.022, uv_tile=1.6)
+    p_tile.add_beveled_box(-1.58, 1.99, 0.0, 0.28, 0.18, 2.80, bevel=0.022, uv_tile=1.6)
 
     # Beveled terracotta brick coping strictly ABOVE turquoise cornice (y = 2.08..2.22, zero overlap!)
     p_brick = PrimitiveBuilder("brick_coping")
-    p_brick.add_beveled_box(0.12, 2.15, -1.25, 3.22, 0.14, 0.34, bevel=0.025, uv_tile=2.2)
-    p_brick.add_beveled_box(-1.58, 2.15, 0.0, 0.34, 0.14, 2.86, bevel=0.025, uv_tile=2.0)
+    p_brick.add_beveled_box(0.12, 2.15, -1.25, 3.22, 0.14, 0.34, bevel=0.022, uv_tile=1.8)
+    p_brick.add_beveled_box(-1.58, 2.15, 0.0, 0.34, 0.14, 2.86, bevel=0.022, uv_tile=1.8)
 
     # Wooden wall shelves inside niches + cutaway timber rafters strictly below cornice & clear of arch!
     p_wood = PrimitiveBuilder("rafter_wood")
     for sx in (-0.82, 0.05, 0.92):
-        p_wood.add_beveled_box(sx, 1.04, -0.98, 0.54, 0.06, 0.18, bevel=0.015)
+        p_wood.add_beveled_box(sx, 0.94, -0.98, 0.54, 0.06, 0.18, bevel=0.015)
     # Cutaway timber rafters (y = 1.78..1.86, z = -1.02..-0.42 — zero overlap with wall or cornice!)
     for rx in (-1.08, -0.40, 0.28, 0.96):
         p_wood.add_beveled_box(rx, 1.82, -0.72, 0.09, 0.08, 0.60, bevel=0.015)
@@ -904,11 +986,11 @@ def build_home_cutaway_glb():
         p_wood.add_beveled_box(-1.47, 1.30, z_off, 0.05, 0.74, 0.04, bevel=0.008)
     for y_off in (1.10, 1.30, 1.50):
         p_wood.add_beveled_box(-1.47, y_off, 0.06, 0.05, 0.04, 0.78, bevel=0.008)
-    # Carved octagonal front-right porch column with corbel bracket (y = 0.16..1.98)
+    # Tall carved column MOVED out of foreground to back-right arch pier (1.56, -1.16) -> never hides avatar!
     p_wood.add_lathe([
-        (0.11, 0.16), (0.085, 0.26), (0.072, 1.66), (0.12, 1.84), (0.135, 1.94)
-    ], segments=8, offset=(1.48, 0.0, 1.20))
-    p_wood.add_beveled_box(1.48, 1.88, 1.00, 0.14, 0.12, 0.50, bevel=0.018)
+        (0.11, 0.03), (0.085, 0.15), (0.072, 1.66), (0.12, 1.84), (0.135, 1.90)
+    ], segments=8, offset=(1.56, 0.0, -1.16))
+    p_wood.add_beveled_box(1.56, 1.86, -0.92, 0.14, 0.10, 0.44, bevel=0.016)
 
     # Recessed sunset glass strictly inside open left window bay (no stucco behind it!)
     p_glass = PrimitiveBuilder("sunset_glass")
@@ -917,17 +999,17 @@ def build_home_cutaway_glb():
     # Decorative ceramic vases sitting cleanly on the 3 wooden wall shelves
     p_vblue = PrimitiveBuilder("niche_vase_blue")
     p_vblue.add_lathe([
-        (0.07, 1.07), (0.12, 1.20), (0.11, 1.34), (0.055, 1.44), (0.08, 1.52)
+        (0.07, 0.97), (0.12, 1.10), (0.11, 1.24), (0.055, 1.34), (0.08, 1.42)
     ], segments=16, offset=(-0.82, 0.0, -0.98))
     p_vblue.add_lathe([
-        (0.08, 1.07), (0.13, 1.22), (0.11, 1.36), (0.06, 1.44), (0.085, 1.50)
+        (0.08, 0.97), (0.13, 1.12), (0.11, 1.26), (0.06, 1.34), (0.085, 1.40)
     ], segments=16, offset=(0.92, 0.0, -0.98))
 
     p_vteal = PrimitiveBuilder("niche_vase_teal")
     p_vteal.add_lathe([
-        (0.09, 1.07), (0.15, 1.22), (0.14, 1.35), (0.07, 1.43), (0.095, 1.48)
+        (0.09, 0.97), (0.15, 1.12), (0.14, 1.25), (0.07, 1.33), (0.095, 1.38)
     ], segments=16, offset=(0.05, 0.0, -0.98))
-    # Foreground Glazed Turquoise Planter Pot right beside arch corner (with pink geraniums!)
+    # Foreground Glazed Turquoise Planter Pot right beside left wall corner (with pink geraniums!)
     p_vteal.add_lathe([
         (0.18, 0.0), (0.27, 0.18), (0.28, 0.34), (0.22, 0.44), (0.25, 0.48), (0.21, 0.46)
     ], segments=18, offset=(-1.38, 0.0, 1.58))
@@ -1134,12 +1216,12 @@ def build_pottery_workshop_glb():
     # Upper plaster body strictly y = 0.90..1.66 (no overlap with brick below or tile above!)
     # Pointed alley arch wall cleanly in front at z = 0.66..0.84 (3cm clear of main wall z=0.63!)
     p_plaster = PrimitiveBuilder("kiln_plaster")
-    p_plaster.add_pointed_persian_arch_wall(0.0, 0.75, 2.66, 1.66, 0.18, 1.02, 1.38, facing_axis="z")
-    p_plaster.add_beveled_box(0.0, 1.28, -0.38, 2.66, 0.76, 2.02, bevel=0.035, uv_tile=1.5)
+    p_plaster.add_pointed_persian_arch_wall(0.0, 0.75, 2.66, 1.66, 0.18, 1.02, 1.38, facing_axis="z", uv_mode="plaster")
+    p_plaster.add_beveled_box(0.0, 1.28, -0.38, 2.66, 0.76, 2.02, bevel=0.035, uv_tile=1.0, uv_mode="plaster")
 
     # Turquoise accent cornice strictly y = 1.66..1.84 (zero overlap with plaster below or dome above!)
     p_tile = PrimitiveBuilder("tile_cornice")
-    p_tile.add_beveled_box(0.0, 1.75, -0.30, 2.82, 0.18, 2.32, bevel=0.03, uv_tile=1.8)
+    p_tile.add_beveled_box(0.0, 1.75, -0.30, 2.82, 0.18, 2.32, bevel=0.025, uv_tile=1.6)
     p_tile.add_lathe([(0.06, 2.78), (0.09, 2.88), (0.02, 2.98)], segments=10, offset=(0.0, 0.0, -0.38))
 
     # Recessed warm kiln fire glow cleanly at z = 0.65..0.70 inside the front arch opening
@@ -1235,8 +1317,8 @@ def build_persian_lantern_glb():
     """Pierced globular brass & warm amber-glass Persian hanging lantern (exact arch lantern silhouette)."""
     m = GlbModelBuilder()
     m.define_material("brass_frame", (0.76, 0.52, 0.20, 1.0), roughness=0.28, metallic=0.62, texture_key="tex_glazed_ceramic")
-    m.define_material("amber_glass", (1.0, 0.74, 0.26, 0.95), roughness=0.16, metallic=0.05,
-                      emissive=(0.88, 0.52, 0.12), texture_key="tex_glazed_ceramic", alpha_mode="BLEND")
+    m.define_material("amber_glass", (0.98, 0.74, 0.34, 0.94), roughness=0.20, metallic=0.04,
+                      emissive=(0.34, 0.20, 0.05), texture_key="tex_glazed_ceramic", alpha_mode="BLEND")
 
     p_brass = PrimitiveBuilder("brass_frame")
     # Hanging chain stem + domed cap + pierced base finial
@@ -1289,14 +1371,14 @@ def build_woven_basket_glb():
 def build_care_table_set_glb():
     """Deeply carved walnut artisan table with woven Persian kilim runner, ceramic bowls, brush jar & stool."""
     m = GlbModelBuilder()
-    m.define_material("walnut_table", (0.86, 0.76, 0.68, 1.0), roughness=0.62, metallic=0.0, texture_key="tex_walnut_wood")
-    m.define_material("kilim_runner", (0.76, 0.34, 0.28, 1.0), roughness=0.86, metallic=0.0, texture_key="tex_woven_cloth")
-    m.define_material("brass_mirror", (0.86, 0.64, 0.24, 1.0), roughness=0.28, metallic=0.55, texture_key="tex_glazed_ceramic")
+    m.define_material("walnut_table", (0.82, 0.70, 0.62, 1.0), roughness=0.46, metallic=0.0, texture_key="tex_walnut_wood")
+    m.define_material("kilim_runner", (0.74, 0.32, 0.26, 1.0), roughness=0.92, metallic=0.0, texture_key="tex_woven_cloth")
+    m.define_material("brass_mirror", (0.86, 0.64, 0.24, 1.0), roughness=0.26, metallic=0.58, texture_key="tex_glazed_ceramic")
     m.define_material("mirror_glass", (0.78, 0.91, 0.93, 0.96), roughness=0.08, metallic=0.35,
-                      emissive=(0.12, 0.16, 0.18), texture_key="tex_glazed_ceramic")
-    m.define_material("ceramic_bowl", (0.20, 0.60, 0.58, 1.0), roughness=0.22, metallic=0.06, texture_key="tex_glazed_ceramic")
-    m.define_material("lamp_shade", (1.0, 0.84, 0.46, 0.96), roughness=0.45, metallic=0.0,
-                      emissive=(0.30, 0.20, 0.06), texture_key="tex_woven_cloth")
+                      emissive=(0.08, 0.12, 0.14), texture_key="tex_glazed_ceramic")
+    m.define_material("ceramic_bowl", (0.18, 0.60, 0.58, 1.0), roughness=0.16, metallic=0.08, texture_key="tex_glazed_ceramic")
+    m.define_material("lamp_shade", (0.96, 0.84, 0.52, 0.96), roughness=0.72, metallic=0.0,
+                      emissive=(0.14, 0.09, 0.03), texture_key="tex_woven_cloth")
 
     p_wood = PrimitiveBuilder("walnut_table")
     # Carved walnut tabletop + deep rosette-carved front apron + heavy square carved legs

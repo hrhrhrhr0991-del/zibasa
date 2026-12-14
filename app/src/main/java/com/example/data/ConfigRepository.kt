@@ -1,6 +1,7 @@
 package com.example.data
 
 import android.content.Context
+import com.example.BuildConfig
 import com.example.model.ConfigSource
 import com.example.model.ConfigSyncState
 import com.example.model.EconomyConfig
@@ -49,7 +50,7 @@ class ConfigRepository(
             ConfigSyncState(
                 activeConfig = seed,
                 source = ConfigSource.SEED,
-                revisionDiagnostic = "نسخهٔ دادهٔ نمونه: ${seed.revision} (آفلاین)"
+                revisionDiagnostic = "نسخهٔ تنظیمات محلی: ${seed.revision} (آفلاین)"
             )
         }
     }
@@ -78,9 +79,11 @@ class ConfigRepository(
         }
 
         val isHttps = trimmed.startsWith("https://", ignoreCase = true)
-        val isLocalDebugHost = trimmed.startsWith("http://127.0.0.1") ||
-            trimmed.startsWith("http://10.0.2.2") ||
-            trimmed.startsWith("http://localhost")
+        val isLocalDebugHost = BuildConfig.DEBUG && (
+            trimmed.startsWith("http://127.0.0.1") ||
+                trimmed.startsWith("http://10.0.2.2") ||
+                trimmed.startsWith("http://localhost")
+            )
         if (!isHttps && !isLocalDebugHost) {
             return@withContext currentState.copy(
                 lastCheckedAtMs = System.currentTimeMillis(),

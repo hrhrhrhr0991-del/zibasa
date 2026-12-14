@@ -29,7 +29,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [36], qualifiers = "w720dp-h360dp-land-xxhdpi")
 class ShahrKandooComposeUiTest {
 
     @get:Rule
@@ -44,9 +44,10 @@ class ShahrKandooComposeUiTest {
 
         var notebookOpened = false
         composeTestRule.setContent {
-            // Test with large accessibility fontScale = 1.6f!
+            // Test landscape HUD with large accessibility fontScale = 1.6f!
+            val baseDensity = LocalDensity.current.density
             CompositionLocalProvider(
-                LocalDensity provides Density(density = 2.5f, fontScale = 1.6f)
+                LocalDensity provides Density(density = baseDensity, fontScale = 1.6f)
             ) {
                 ShahrKandooTheme {
                     WorldMinimalHud(
@@ -64,6 +65,7 @@ class ShahrKandooComposeUiTest {
         composeTestRule.onNodeWithTag("hud_coin_counter").assertIsDisplayed()
         composeTestRule.onNodeWithText("۶۰ سکه").assertIsDisplayed()
         composeTestRule.onNodeWithTag("hud_offline_badge").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("movement_joystick").assertIsDisplayed()
         composeTestRule.onNodeWithTag("primary_interact_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("notebook_button").assertIsDisplayed().performClick()
         assertTrue(notebookOpened)
@@ -77,8 +79,9 @@ class ShahrKandooComposeUiTest {
         var started = false
 
         composeTestRule.setContent {
+            val baseDensity = LocalDensity.current.density
             CompositionLocalProvider(
-                LocalDensity provides Density(density = 2.5f, fontScale = 1.6f)
+                LocalDensity provides Density(density = baseDensity, fontScale = 1.6f)
             ) {
                 ShahrKandooTheme {
                     com.example.ui.screens.TitleOverlayScreen(
@@ -96,6 +99,10 @@ class ShahrKandooComposeUiTest {
         composeTestRule.onNodeWithTag("compact_start_sheet").assertIsDisplayed()
         composeTestRule.onNodeWithTag("start_game_button").assertIsDisplayed().performClick()
         assertTrue(started)
+
+        vm.startOrContinueFromTitle()
+        org.junit.Assert.assertEquals(com.example.viewmodel.AppScreen.WORLD, vm.uiState.value.screen)
+        org.junit.Assert.assertNotNull(vm.uiState.value.activeProfile)
     }
 
     @Test

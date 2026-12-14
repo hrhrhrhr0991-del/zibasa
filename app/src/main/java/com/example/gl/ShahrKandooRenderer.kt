@@ -39,7 +39,11 @@ class ShahrKandooRenderer(
     @Volatile
     private var panOffsetZ: Float = 0f
     @Volatile
-    private var zoomRadius: Float = 7.6f
+    private var zoomRadius: Float = CourtyardCameraRig.DEFAULT_ZOOM_RADIUS
+    @Volatile
+    private var joyInputX: Float = 0f
+    @Volatile
+    private var joyInputY: Float = 0f
 
     private var shader: ShaderProgram? = null
     private var skyBackdrop: SkyBackdrop? = null
@@ -137,24 +141,57 @@ class ShahrKandooRenderer(
         zoomRadius = CourtyardCameraRig.DEFAULT_ZOOM_RADIUS
     }
 
+    fun setJoystickInput(x: Float, y: Float) {
+        joyInputX = x.coerceIn(-1f, 1f)
+        joyInputY = y.coerceIn(-1f, 1f)
+    }
+
     /**
-     * Unprojects screen tap onto ground plane (y = 0), checks interactable props & obstacles,
-     * validates walkability and A* reachability, and only commits obstacle-free paths.
+     * Casts a 3D touch ray through the scene:
+     * 1. First checks if the ray hits the starting-room wooden Care Table / mirror / lamp / stool
+     *    3D bounding box BEFORE reaching the ground plane, so tapping the wooden table never shoots
+     *    through onto the floor behind the wall — instead walking cleanly up to the table's near edge.
+     * 2. Otherwise intersects the ground plane (y = 0), validates walkability & A* reachability,
+     *    and rejects taps inside obstacles (fountain, walls, columns, trees, room bounds).
      */
     fun handleNeighborhoodTap(touchX: Float, touchY: Float): TapNavigationResult {
         synchronized(navLock) {
-            val groundPt = screenToGroundPoint(touchX, touchY)
-            if (groundPt != null) {
-                val res = navEngine.requestTapDestination(groundPt.x, groundPt.z)
-                if (res is TapNavigationResult.AcceptedPath) {
-                    nearActiveStation = false
-                    if (res.matchedLocation != null) {
-                        lastSyncedLocation = res.matchedLocation
+            val ray = screenToWorldRay(touchX, touchY)
+            if (ray != null) {
+                val tGround = if (abs(ray.dy) > 1e-4f) -ray.oy / ray.dy else Float.POSITIVE_INFINITY
+                val tTable = rayIntersectsAabb(
+                    ox = ray.ox, oy = ray.oy, oz = ray.oz,
+                    dx = ray.dx, dy = ray.dy, dz = ray.dz,
+                    minX = CourtyardNavigationEngine.CARE_STOOL_MIN_X,
+                    maxX = CourtyardNavigationEngine.CARE_TABLE_MAX_X,
+                    minY = 0.12f,
+                    maxY = 1.90f,
+                    minZ = 1.30f,
+                    maxZ = CourtyardNavigationEngine.CARE_TABLE_MAX_Z
+                )
+                if (tTable != null && (tGround <= 0f || tTable <= tGround)) {
+                    val res = navEngine.requestApproachCareTable()
+                    if (res is TapNavigationResult.AcceptedPath) {
+                        nearActiveStation = false
+                        lastSyncedLocation = LocationId.HOME
                     }
                     return res
                 }
-                // Explicitly blocked by fountain, wall, column, tree, or room boundary -> NEVER enter obstacle!
-                return res
+
+                if (tGround > 0f && tGround.isFinite()) {
+                    val gx = ray.ox + ray.dx * tGround
+                    val gz = ray.oz + ray.dz * tGround
+                    val res = navEngine.requestTapDestination(gx, gz)
+                    if (res is TapNavigationResult.AcceptedPath) {
+                        nearActiveStation = false
+                        if (res.matchedLocation != null) {
+                            lastSyncedLocation = res.matchedLocation
+                        }
+                        return res
+                    }
+                    // Explicitly blocked by fountain, wall, column, tree, or room boundary -> NEVER enter obstacle!
+                    return res
+                }
             }
             // Fallback only if tap landed high on a tall building facade above horizon plane
             val picked = pickLocationAt(touchX, touchY)
@@ -168,8 +205,12 @@ class ShahrKandooRenderer(
         }
     }
 
-    /** Intersects touch ray with courtyard ground plane (y = 0) via inverse View-Projection matrix. */
-    private fun screenToGroundPoint(touchX: Float, touchY: Float): Vec2? {
+    private data class WorldRay(
+        val ox: Float, val oy: Float, val oz: Float,
+        val dx: Float, val dy: Float, val dz: Float
+    )
+
+    private fun screenToWorldRay(touchX: Float, touchY: Float): WorldRay? {
         if (viewportW <= 1 || viewportH <= 1) return null
         if (!Matrix.invertM(invVpMatrix, 0, vpMatrix, 0)) return null
 
@@ -191,12 +232,40 @@ class ShahrKandooRenderer(
         val fx = farW[0] / farW[3]
         val fy = farW[1] / farW[3]
         val fz = farW[2] / farW[3]
+        return WorldRay(nx, ny, nz, fx - nx, fy - ny, fz - nz)
+    }
 
-        val dy = fy - ny
-        if (abs(dy) < 1e-4f) return null
-        val t = -ny / dy
-        if (t <= 0f) return null
-        return Vec2(nx + (fx - nx) * t, nz + (fz - nz) * t)
+    private fun rayIntersectsAabb(
+        ox: Float, oy: Float, oz: Float,
+        dx: Float, dy: Float, dz: Float,
+        minX: Float, maxX: Float,
+        minY: Float, maxY: Float,
+        minZ: Float, maxZ: Float
+    ): Float? {
+        var tMin = 0f
+        var tMax = Float.POSITIVE_INFINITY
+
+        fun clipAxis(o: Float, d: Float, lo: Float, hi: Float): Boolean {
+            if (abs(d) < 1e-6f) {
+                return o in lo..hi
+            }
+            val inv = 1f / d
+            var t1 = (lo - o) * inv
+            var t2 = (hi - o) * inv
+            if (t1 > t2) {
+                val tmp = t1
+                t1 = t2
+                t2 = tmp
+            }
+            if (t1 > tMin) tMin = t1
+            if (t2 < tMax) tMax = t2
+            return tMin <= tMax
+        }
+
+        if (!clipAxis(ox, dx, minX, maxX)) return null
+        if (!clipAxis(oy, dy, minY, maxY)) return null
+        if (!clipAxis(oz, dz, minZ, maxZ)) return null
+        return if (tMax >= 0f) tMin else null
     }
 
     /** Screen-space projection picking of the 4 3D neighborhood locations. */
@@ -368,16 +437,16 @@ class ShahrKandooRenderer(
                 GLES20.glUniform3f(prog.uPointLightColor, 0.85f, 0.62f, 0.26f)
             }
             else -> {
-                // Warm oblique golden-peach sunset key + cool lavender-blue shadow fill (art-target contrast, NEVER flat yellow!)
+                // Warm oblique golden-peach sunset key + cool lavender-blue shadow fill (low glare!)
                 GLES20.glUniform3f(prog.uLightDir, 0.76f, 0.48f, 0.44f)
-                GLES20.glUniform3f(prog.uSunColor, 1.00f, 0.79f, 0.54f)
-                GLES20.glUniform3f(prog.uCoolShadowColor, 0.44f, 0.44f, 0.60f)
+                GLES20.glUniform3f(prog.uSunColor, 0.98f, 0.78f, 0.56f)
+                GLES20.glUniform3f(prog.uCoolShadowColor, 0.45f, 0.45f, 0.62f)
                 val lampX = if (state.cameraMode == CameraMode.CARE_TABLE_CLOSEUP) LocationId.HOME.worldX + 0.66f else LocationId.HOME.worldX + 0.15f
-                val lampY = if (state.cameraMode == CameraMode.CARE_TABLE_CLOSEUP) 1.48f else 2.05f
+                val lampY = if (state.cameraMode == CameraMode.CARE_TABLE_CLOSEUP) 1.38f else 2.02f
                 val lampZ = if (state.cameraMode == CameraMode.CARE_TABLE_CLOSEUP) LocationId.HOME.worldZ - 0.18f else LocationId.HOME.worldZ - 0.35f
-                val lampPower = if (state.lampOn || state.recentSuccessGlow) 1.18f else 0.78f
+                val lampPower = if (state.lampOn || state.recentSuccessGlow) 0.72f else 0.46f
                 GLES20.glUniform3f(prog.uPointLightPos, lampX, lampY, lampZ)
-                GLES20.glUniform3f(prog.uPointLightColor, 1.0f * lampPower, 0.72f * lampPower, 0.30f * lampPower)
+                GLES20.glUniform3f(prog.uPointLightColor, 1.0f * lampPower, 0.72f * lampPower, 0.32f * lampPower)
             }
         }
 
@@ -456,16 +525,44 @@ class ShahrKandooRenderer(
                     navEngine.step(dt, state.reduceMotion)
                 }
                 CameraMode.NEIGHBORHOOD -> {
-                    if (state.selectedLocation != lastSyncedLocation) {
-                        lastSyncedLocation = state.selectedLocation
-                        val res = navEngine.requestNavigateToLocation(state.selectedLocation)
-                        if (res is TapNavigationResult.AcceptedPath) {
-                            nearActiveStation = false
+                    val jx = joyInputX
+                    val jy = joyInputY
+                    val jMag = sqrt(jx * jx + jy * jy)
+                    if (jMag > 0.08f) {
+                        val camEye = cameraRig.eye
+                        val camLook = cameraRig.lookAt
+                        var fwdX = camLook.x - camEye.x
+                        var fwdZ = camLook.z - camEye.z
+                        val fwdLen = sqrt(fwdX * fwdX + fwdZ * fwdZ).coerceAtLeast(1e-4f)
+                        fwdX /= fwdLen
+                        fwdZ /= fwdLen
+                        val rightX = -fwdZ
+                        val rightZ = fwdX
+                        val worldDirX = rightX * jx + fwdX * jy
+                        val worldDirZ = rightZ * jx + fwdZ * jy
+                        navEngine.stepDirectVelocity(worldDirX, worldDirZ, dt, speedScale = jMag.coerceAtMost(1f))
+                        val anchor = navEngine.interactionAnchorFor(state.selectedLocation)
+                        nearActiveStation = navEngine.avatarPos.distTo(anchor) < 1.25f
+                        // Sync selectedLocation when user manually walks right up to another station without snapping back!
+                        for (loc in LocationId.entries) {
+                            if (navEngine.avatarPos.distTo(navEngine.interactionAnchorFor(loc)) < 0.90f &&
+                                loc != lastSyncedLocation
+                            ) {
+                                lastSyncedLocation = loc
+                            }
                         }
-                    }
-                    if (navEngine.step(dt, state.reduceMotion)) {
-                        nearActiveStation = true
-                        arrivedNow = true
+                    } else {
+                        if (state.selectedLocation != lastSyncedLocation) {
+                            lastSyncedLocation = state.selectedLocation
+                            val res = navEngine.requestNavigateToLocation(state.selectedLocation)
+                            if (res is TapNavigationResult.AcceptedPath) {
+                                nearActiveStation = false
+                            }
+                        }
+                        if (navEngine.step(dt, state.reduceMotion)) {
+                            nearActiveStation = true
+                            arrivedNow = true
+                        }
                     }
                 }
             }
@@ -507,6 +604,22 @@ class ShahrKandooRenderer(
         drawPerimeterLowWall(prog, 0f, -5.75f, 13.8f, 0.36f)
         drawPerimeterLowWall(prog, -6.75f, 0f, 0.36f, 11.6f)
         drawPerimeterLowWall(prog, 6.75f, 0f, 0.36f, 11.6f)
+
+        // Calm stone path flagstones connecting Home doorway (-2.0, 2.5) clearly toward Courtyard Pool (-0.4, 1.4)
+        val pathStones = arrayOf(
+            floatArrayOf(-1.62f, 2.38f, 0.56f, 0.44f, 18f),
+            floatArrayOf(-1.12f, 2.15f, 0.58f, 0.46f, 24f),
+            floatArrayOf(-0.62f, 1.88f, 0.56f, 0.44f, 28f),
+            floatArrayOf(-0.15f, 1.72f, 0.58f, 0.44f, 10f),
+            floatArrayOf(0.42f, 1.76f, 0.56f, 0.44f, -12f)
+        )
+        for (ps in pathStones) {
+            drawUtility(
+                prog, stepMesh, "tex_courtyard_stone",
+                ps[0], 0.008f, ps[1], ps[2], 0.35f, ps[3], ps[4],
+                0.91f, 0.85f, 0.77f, 1f, roughness = 0.88f, uvScaleX = 0.35f, uvScaleY = 0.35f
+            )
+        }
 
         // Central sculpted 8-Point Star Turquoise Tiled Persian Fountain (courtyard_fountain.glb)
         drawShadow(prog, state, 0f, 0f, 3.1f, 3.1f)
@@ -588,21 +701,17 @@ class ShahrKandooRenderer(
         // Hero Asset 2: Cutaway Persian Home (strictly non-overlapping stucco, turquoise border & brick coping)
         homeModel?.let { drawGlbModel(prog, it, hx, 0.0f, hz, 1f, 1f, 1f, 0f) }
 
-        // Twin pierced brass lanterns suspended cleanly beneath cutaway rafters (soft warm glow, zero wall blowout!)
-        val lanternSwing = if (state.reduceMotion) 0f else sin(elapsedSec * 2.2f) * 4.0f
+        // Twin pierced brass lanterns suspended cleanly beneath cutaway rafters (soft warm glow, zero glare!)
+        val lanternSwing = if (state.reduceMotion) 0f else sin(elapsedSec * 2.2f) * 3.5f
         lanternModel?.let { model ->
-            val archBoost = if (state.festivalLit || state.lampOn) 0.30f else 0.14f
+            val archBoost = if (state.festivalLit || state.lampOn) 0.14f else 0.05f
             drawGlbModel(
-                prog, model, hx - 0.55f, 1.66f, hz - 0.72f, 0.82f, 0.82f, 0.82f, lanternSwing,
+                prog, model, hx - 0.55f, 1.66f, hz - 0.72f, 0.78f, 0.78f, 0.78f, lanternSwing,
                 emissiveBoost = archBoost
             )
             drawGlbModel(
-                prog, model, hx + 0.62f, 1.66f, hz - 0.72f, 0.82f, 0.82f, 0.82f, -lanternSwing * 0.85f,
+                prog, model, hx + 0.62f, 1.66f, hz - 0.72f, 0.78f, 0.78f, 0.78f, -lanternSwing * 0.85f,
                 emissiveBoost = archBoost
-            )
-            drawGlbModel(
-                prog, model, hx + 1.46f, 1.58f, hz + 0.88f, 0.84f, 0.84f, 0.84f, lanternSwing * 0.7f,
-                emissiveBoost = archBoost * 0.85f
             )
         }
 
@@ -611,10 +720,10 @@ class ShahrKandooRenderer(
         val tz = hz - 0.08f
         drawShadow(prog, state, tx, tz, 1.75f, 1.05f)
         careTableModel?.let { model ->
-            model.node("care_table")?.let { drawGlbNode(prog, it, tx, 0.14f, tz, 1f, 1f, 1f, 0f) }
+            model.node("care_table")?.let { drawGlbNode(prog, it, tx, 0.028f, tz, 1f, 1f, 1f, 0f) }
             model.node("table_lamp_shade")?.let {
-                val lampBoost = if (state.lampOn || state.festivalLit || state.recentSuccessGlow) 0.65f else 0.12f
-                drawGlbNode(prog, it, tx, 0.14f, tz, 1f, 1f, 1f, 0f, emissiveBoost = lampBoost)
+                val lampBoost = if (state.lampOn || state.festivalLit || state.recentSuccessGlow) 0.24f else 0.05f
+                drawGlbNode(prog, it, tx, 0.028f, tz, 1f, 1f, 1f, 0f, emissiveBoost = lampBoost)
             }
         }
 
@@ -622,7 +731,7 @@ class ShahrKandooRenderer(
         val ownedJar = "starter_jar" in state.ownedItems
         if (ownedJar || state.cameraMode == CameraMode.CARE_TABLE_CLOSEUP) {
             val jarX = tx + 0.08f
-            val jarY = 1.03f
+            val jarY = 0.918f
             val jarZ = tz + 0.06f
             val jarRot = state.jarRotationDeg
             val jarScale = if (state.cameraMode == CameraMode.CARE_TABLE_CLOSEUP) 1.08f else 0.98f
@@ -633,7 +742,7 @@ class ShahrKandooRenderer(
                     drawGlbNode(prog, it, jarX, jarY, jarZ, jarScale, jarScale, jarScale, jarRot, alphaMul = alphaTint)
                 }
                 jar.node("jar_balm")?.let {
-                    val balmBoost = if (state.jarLidOpen) 0.22f else 0.04f
+                    val balmBoost = if (state.jarLidOpen) 0.16f else 0.03f
                     drawGlbNode(prog, it, jarX, jarY, jarZ, jarScale, jarScale, jarScale, jarRot, emissiveBoost = balmBoost)
                 }
                 jar.node("jar_lid")?.let {
@@ -655,7 +764,7 @@ class ShahrKandooRenderer(
         if ("glazed_pot" in state.ownedItems) {
             careJarModel?.node("jar_body")?.let {
                 drawGlbNode(
-                    prog, it, tx + 0.50f, 1.01f, tz + 0.20f, 0.72f, 0.68f, 0.72f, 25f,
+                    prog, it, tx + 0.50f, 0.898f, tz + 0.20f, 0.72f, 0.68f, 0.72f, 25f,
                     tintR = 0.85f, tintG = 1.05f, tintB = 1.02f
                 )
             }
@@ -664,7 +773,7 @@ class ShahrKandooRenderer(
         // Owned Festival Lantern placed beside mirror
         if ("festival_ribbon" in state.ownedItems) {
             lanternModel?.let {
-                drawGlbModel(prog, it, tx - 0.60f, 1.16f, tz + 0.18f, 0.58f, 0.58f, 0.58f, elapsedSec * 18f, emissiveBoost = 0.35f)
+                drawGlbModel(prog, it, tx - 0.60f, 1.048f, tz + 0.18f, 0.58f, 0.58f, 0.58f, elapsedSec * 18f, emissiveBoost = 0.16f)
             }
         }
     }
@@ -825,11 +934,11 @@ class ShahrKandooRenderer(
             }
         }
 
-        // Hanging pierced brass Persian Lanterns across Bazaar & Courtyard (balanced warm glow)
+        // Hanging pierced brass Persian Lanterns across Bazaar & Courtyard (low gentle glare)
         val lanternGlow = when {
-            state.festivalLit -> 0.36f + if (state.reduceMotion) 0f else 0.08f * sin(elapsedSec * 4.5f)
-            state.recentSuccessGlow -> 0.22f
-            else -> 0.08f
+            state.festivalLit -> 0.24f + if (state.reduceMotion) 0f else 0.06f * sin(elapsedSec * 4.5f)
+            state.recentSuccessGlow -> 0.14f
+            else -> 0.04f
         }
         val lanternPositions = arrayOf(
             floatArrayOf(mx - 1.16f, 1.98f, mz + 0.58f),
@@ -854,8 +963,8 @@ class ShahrKandooRenderer(
 
     /**
      * Hero Asset 1: Unified Sculpted Articulated Artisan Avatar (avatar_artisan.glb).
-     * Stride-synced leg/arm swing (walkBlend * sin(walkPhase)), smooth gradual yaw alignment,
-     * gentle breathing idle, raised arms carrying woven basket, and celebratory wave!
+     * Feet stay solidly planted on stone ground (boots never float on idle breath!),
+     * relaxed natural idle arm pose + subtle weight sway, smooth displacement-synced stride & arm swing.
      */
     private fun drawArticulatedAvatar(prog: ShaderProgram, state: SceneStateSnapshot) {
         val avatar = avatarModel ?: return
@@ -876,30 +985,36 @@ class ShahrKandooRenderer(
             moving = navEngine.isMoving
         }
 
-        val idleBreath = if (state.reduceMotion || moving) 0f else sin(elapsedSec * 2.8f) * 0.022f * (1f - blend)
-        val walkBounce = if (state.reduceMotion) 0f else abs(sin(phase)) * 0.052f * blend
+        val idleWeight = (1f - blend).coerceIn(0f, 1f)
+        val idleChestBreath = if (state.reduceMotion || moving) 0f else sin(elapsedSec * 2.1f) * 0.012f * idleWeight
+        val idleSwayDeg = if (state.reduceMotion) 0f else sin(elapsedSec * 1.4f) * 2.2f * idleWeight
+        val walkBounce = if (state.reduceMotion) 0f else abs(sin(phase)) * 0.044f * blend
         val celebBounce = if (celebrateTimer > 0f && !state.reduceMotion) abs(sin(celebrateTimer * 9f)) * 0.28f else 0f
 
         val x = pos.x
         val z = pos.z
-        val baseY = 0.02f + walkBounce + celebBounce + idleBreath
+        val onStudioFloor = x in -5.12f..-1.68f && z in 0.48f..3.32f
+        val groundY = if (onStudioFloor) 0.030f else 0.004f
+        val baseY = groundY + walkBounce + celebBounce
 
         drawShadow(prog, state, x, z, 0.78f, 0.72f)
 
         // Leg swing strictly scaled by velocity blend & driven by displacement-synced phase -> ZERO foot sliding!
         val legSwingDeg = if (state.reduceMotion) 0f else sin(phase) * 28f * blend
         val carrying = state.cameraMode == CameraMode.GARDEN_RUN && state.gardenCarryingBasket
+        val idleArmRelax = -7f + if (state.reduceMotion) 0f else sin(elapsedSec * 1.4f + 0.5f) * 2.8f * idleWeight
         val leftArmPitchDeg = when {
             celebrateTimer > 0f && !state.reduceMotion -> -135f + sin(celebrateTimer * 14f) * 18f
             carrying -> -62f
-            else -> -legSwingDeg * 0.85f
+            else -> idleArmRelax * idleWeight - legSwingDeg * 0.85f
         }
         val rightArmPitchDeg = when {
             celebrateTimer > 0f && !state.reduceMotion -> -135f - sin(celebrateTimer * 14f) * 18f
             carrying -> -62f
-            else -> legSwingDeg * 0.85f
+            else -> (-7f - if (state.reduceMotion) 0f else sin(elapsedSec * 1.4f + 0.5f) * 2.8f * idleWeight) * idleWeight + legSwingDeg * 0.85f
         }
-        val headYawDeg = if (state.reduceMotion) 0f else sin(elapsedSec * 1.4f) * 5.5f
+        val headYawDeg = if (state.reduceMotion) 0f else sin(elapsedSec * 1.2f) * 6.5f * idleWeight
+        val torsoTwistDeg = if (state.reduceMotion) 0f else -sin(phase) * 3.5f * blend + idleSwayDeg
 
         val matTint: (String) -> FloatArray = { matName ->
             when (matName) {
@@ -911,16 +1026,16 @@ class ShahrKandooRenderer(
         }
 
         avatar.node("torso_robe")?.let {
-            drawArticulatedNode(prog, it, x, baseY, z, facingDeg, 0f, 0f, matTint)
+            drawArticulatedNode(prog, it, x, baseY + idleChestBreath, z, facingDeg, 0f, torsoTwistDeg, matTint)
         }
         avatar.node("head_face")?.let {
-            drawArticulatedNode(prog, it, x, baseY, z, facingDeg, 0f, headYawDeg, matTint)
+            drawArticulatedNode(prog, it, x, baseY + idleChestBreath, z, facingDeg, 0f, headYawDeg, matTint)
         }
         avatar.node("arm_left")?.let {
-            drawArticulatedNode(prog, it, x, baseY, z, facingDeg, leftArmPitchDeg, 0f, matTint)
+            drawArticulatedNode(prog, it, x, baseY + idleChestBreath, z, facingDeg, leftArmPitchDeg, 0f, matTint, localRollZDeg = -6f)
         }
         avatar.node("arm_right")?.let {
-            drawArticulatedNode(prog, it, x, baseY, z, facingDeg, rightArmPitchDeg, 0f, matTint)
+            drawArticulatedNode(prog, it, x, baseY + idleChestBreath, z, facingDeg, rightArmPitchDeg, 0f, matTint, localRollZDeg = 6f)
         }
         avatar.node("leg_left")?.let {
             drawArticulatedNode(prog, it, x, baseY, z, facingDeg, legSwingDeg, 0f, matTint)
@@ -1089,13 +1204,15 @@ class ShahrKandooRenderer(
         rootYawDeg: Float,
         localPitchXDeg: Float,
         localYawYDeg: Float,
-        tintForMaterial: (String) -> FloatArray
+        tintForMaterial: (String) -> FloatArray,
+        localRollZDeg: Float = 0f
     ) {
         Matrix.setIdentityM(modelMatrix, 0)
         Matrix.translateM(modelMatrix, 0, rootX, rootY, rootZ)
         Matrix.rotateM(modelMatrix, 0, rootYawDeg, 0f, 1f, 0f)
         Matrix.translateM(modelMatrix, 0, node.translation[0], node.translation[1], node.translation[2])
         if (localYawYDeg != 0f) Matrix.rotateM(modelMatrix, 0, localYawYDeg, 0f, 1f, 0f)
+        if (localRollZDeg != 0f) Matrix.rotateM(modelMatrix, 0, localRollZDeg, 0f, 0f, 1f)
         if (localPitchXDeg != 0f) Matrix.rotateM(modelMatrix, 0, localPitchXDeg, 1f, 0f, 0f)
         Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
 

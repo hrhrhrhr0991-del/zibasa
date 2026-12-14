@@ -9,16 +9,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,6 +53,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -60,9 +64,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.example.model.AvatarStyle
 import com.example.model.ProfileMode
@@ -86,15 +93,15 @@ fun TitleOverlayScreen(
 ) {
     val activeProfile = uiState.activeProfile
     val world = uiState.configSync.activeConfig.world
+    val hostLayoutDir = LocalLayoutDirection.current
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
-        // Subtle non-intrusive top status chip & quick icons — leaves center 3D courtyard completely clear!
+        // Minimal top-edge corner controls — clear of cutouts & center 3D scene!
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -104,7 +111,7 @@ fun TitleOverlayScreen(
         ) {
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = CreamSoft.copy(alpha = 0.92f),
+                color = CreamSoft.copy(alpha = 0.90f),
                 border = BorderStroke(1.dp, PersianTileTeal.copy(alpha = 0.45f)),
                 shadowElevation = 3.dp
             ) {
@@ -121,7 +128,7 @@ fun TitleOverlayScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Surface(
                     shape = CircleShape,
-                    color = CreamSoft.copy(alpha = 0.92f),
+                    color = CreamSoft.copy(alpha = 0.90f),
                     shadowElevation = 3.dp
                 ) {
                     IconButton(
@@ -135,7 +142,7 @@ fun TitleOverlayScreen(
                 }
                 Surface(
                     shape = CircleShape,
-                    color = CreamSoft.copy(alpha = 0.92f),
+                    color = CreamSoft.copy(alpha = 0.90f),
                     shadowElevation = 3.dp
                 ) {
                     IconButton(
@@ -150,142 +157,151 @@ fun TitleOverlayScreen(
             }
         }
 
-        // Compact bottom start sheet: keeps 3D avatar, fountain, trees & cutaway home fully visible above
-        Card(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .widthIn(max = 500.dp)
-                .testTag("compact_start_sheet"),
-            shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = CreamSurface.copy(alpha = 0.96f)),
-            border = BorderStroke(1.5.dp, WarmAmber.copy(alpha = 0.8f)),
-            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
-        ) {
-            Column(
+        // Compact corner start menu anchored to physical bottom-right so Left workshop+table,
+        // Center avatar on stone path, and Mid-Right doorway+tiled pool stay completely visible!
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .align(Alignment.BottomEnd)
+                    .widthIn(min = 248.dp, max = 312.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = world.title,
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = DeepForest,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = world.notice.ifEmpty { "حیاط غروب، کارهای محله و جشن فانوس‌ها" },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = DeepForest.copy(alpha = 0.82f)
-                        )
-                    }
-                }
-
-                if (activeProfile != null) {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = CreamSoft,
-                        border = BorderStroke(1.dp, PersianTileTeal.copy(alpha = 0.4f)),
+                CompositionLocalProvider(LocalLayoutDirection provides hostLayoutDir) {
+                    Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .clickable(onClick = onOpenProfileSwitcher)
-                            .testTag("title_profile_chip")
+                            .heightIn(max = 296.dp)
+                            .testTag("compact_start_sheet"),
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = CreamSurface.copy(alpha = 0.94f)),
+                        border = BorderStroke(1.5.dp, WarmAmber.copy(alpha = 0.85f)),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Box(
+                            Text(
+                                text = world.title,
+                                style = MaterialTheme.typography.titleLarge,
+                                color = DeepForest,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+
+                            if (activeProfile != null) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = CreamSoft,
+                                    border = BorderStroke(1.dp, PersianTileTeal.copy(alpha = 0.4f)),
                                     modifier = Modifier
-                                        .size(32.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(activeProfile.avatarStyle.tunicHex)),
-                                    contentAlignment = Alignment.Center
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .clickable(onClick = onOpenProfileSwitcher)
+                                        .testTag("title_profile_chip")
                                 ) {
-                                    Icon(Icons.Default.Face, contentDescription = null, tint = CreamSoft, modifier = Modifier.size(18.dp))
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(28.dp)
+                                                    .clip(CircleShape)
+                                                    .background(Color(activeProfile.avatarStyle.tunicHex)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(Icons.Default.Face, contentDescription = null, tint = CreamSoft, modifier = Modifier.size(16.dp))
+                                            }
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(
+                                                text = "${activeProfile.nickname} • ${activeProfile.coins.fa()} سکه",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = DeepForest,
+                                                fontWeight = FontWeight.Medium,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Text(
+                                            text = "تغییر",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = TerracottaClay
+                                        )
+                                    }
                                 }
-                                Spacer(Modifier.width(8.dp))
+                            } else {
                                 Text(
-                                    text = "${activeProfile.nickname} • فصلک ${activeProfile.episode.fa()} • ${activeProfile.coins.fa()} سکه",
+                                    text = world.notice.ifEmpty { "حیاط غروب و کارگاه سفال" },
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = DeepForest,
-                                    fontWeight = FontWeight.Medium
+                                    color = DeepForest.copy(alpha = 0.80f),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            Text(
-                                text = "تغییر",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = TerracottaClay
-                            )
-                        }
-                    }
-                }
 
-                // Primary CTA + compact secondary profile action
-                Button(
-                    onClick = onStartOrContinue,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 52.dp)
-                        .testTag("start_game_button"),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = WarmAmber,
-                        contentColor = DeepForest
-                    )
-                ) {
-                    Icon(Icons.Default.PlayArrow, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = if (activeProfile != null) "ادامهٔ بازی در حیاط" else "ورود به حیاط شهر کندو",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+                            Button(
+                                onClick = onStartOrContinue,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 50.dp)
+                                    .testTag("start_game_button"),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = WarmAmber,
+                                    contentColor = DeepForest
+                                )
+                            ) {
+                                Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = if (activeProfile != null) "ادامهٔ بازی در حیاط" else "ورود به حیاط شهر کندو",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = onNewProfile,
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("new_profile_button"),
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, PersianTileTeal)
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = null, tint = PersianTileTeal, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("پروفایل جدید", color = DeepForest)
-                    }
-                    if (uiState.saveEnvelope.profiles.size > 1) {
-                        OutlinedButton(
-                            onClick = onOpenProfileSwitcher,
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .testTag("switch_profile_button"),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("پروفایل‌ها (${uiState.saveEnvelope.profiles.size.fa()})")
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = onNewProfile,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("new_profile_button"),
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, PersianTileTeal)
+                                ) {
+                                    Icon(Icons.Default.Add, contentDescription = null, tint = PersianTileTeal, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("پروفایل جدید", color = DeepForest, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                if (uiState.saveEnvelope.profiles.size > 1) {
+                                    OutlinedButton(
+                                        onClick = onOpenProfileSwitcher,
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("switch_profile_button"),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Icon(Icons.Default.Person, contentDescription = "پروفایل‌ها", modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("${uiState.saveEnvelope.profiles.size.fa()}", style = MaterialTheme.typography.labelLarge)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -308,15 +324,19 @@ fun CreateProfileScreen(
         modifier = Modifier.fillMaxSize(),
         color = CreamSurface
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(20.dp)
-                .widthIn(max = 560.dp)
+                .windowInsetsPadding(WindowInsets.safeDrawing),
+            contentAlignment = Alignment.TopCenter
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp, vertical = 16.dp)
+                    .widthIn(max = 620.dp)
+            ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(
                     onClick = onBack,
@@ -445,6 +465,7 @@ fun CreateProfileScreen(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
+            }
             }
         }
     }

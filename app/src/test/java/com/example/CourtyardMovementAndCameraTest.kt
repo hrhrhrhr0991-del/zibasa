@@ -293,4 +293,128 @@ class CourtyardMovementAndCameraTest {
             maxSingleFrameCamJump < 0.35f
         )
     }
+
+    @Test
+    fun woodenTable_stopsAtNearEdge_walksSidewaysAround_blocksDiagonalCornerCut_andDoorRemainsPassable() {
+        val nav = CourtyardNavigationEngine()
+        val r = CourtyardNavigationEngine.AVATAR_RADIUS
+        val tableMaxZ = CourtyardNavigationEngine.CARE_TABLE_MAX_Z
+        val tableMaxX = CourtyardNavigationEngine.CARE_TABLE_MAX_X
+        val tableMinX = CourtyardNavigationEngine.CARE_TABLE_MIN_X
+
+        // 1) Walk directly north (-Z) from the room floor straight into the wooden table near edge
+        nav.setPositionSafe(-3.30f, 3.25f)
+        repeat(120) { tick ->
+            nav.stepDirectVelocity(0f, -1f, 1f / 60f)
+            assertAvatarClearOfAllObstacles(nav, "table_head_on_tick_$tick")
+            assertTrue(
+                "Avatar must stop at near edge (z=${nav.avatarPos.z} >= ${tableMaxZ + r - 0.01f})",
+                nav.avatarPos.z >= tableMaxZ + r - 0.01f
+            )
+        }
+        // Confirm it actually walked forward and stopped flush near the near edge
+        assertTrue("Avatar should advance to near edge", nav.avatarPos.z < 2.85f)
+
+        // 2) Walk sideways (+X) along the floor around the wooden table, then north (-Z) beside its right side
+        repeat(90) { tick ->
+            nav.stepDirectVelocity(1f, 0f, 1f / 60f)
+            assertAvatarClearOfAllObstacles(nav, "table_sideways_tick_$tick")
+        }
+        assertTrue("Avatar should walk sideways past table right edge", nav.avatarPos.x > tableMaxX + r)
+
+        // 3) Diagonal push straight into front-right corner (-2.46, 2.38) -> must NEVER cut corner!
+        nav.setPositionSafe(-1.95f, 2.85f)
+        repeat(120) { tick ->
+            nav.stepDirectVelocity(-1f, -1f, 1f / 60f)
+            assertAvatarClearOfAllObstacles(nav, "table_diag_right_corner_tick_$tick")
+            val closestX = nav.avatarPos.x.coerceIn(tableMinX, tableMaxX)
+            val closestZ = nav.avatarPos.z.coerceIn(CourtyardNavigationEngine.CARE_TABLE_MIN_Z, tableMaxZ)
+            val cornerDist = hypot(nav.avatarPos.x - closestX, nav.avatarPos.z - closestZ)
+            assertTrue(
+                "Diagonal move cut into wooden table corner (dist=$cornerDist < $r)",
+                cornerDist >= r - 0.015f
+            )
+        }
+
+        // 4) Doorway exit from inside starting room beside table out into courtyard must remain passable
+        nav.setPositionSafe(-2.05f, 1.85f)
+        val doorRoute = nav.requestTapDestination(0.2f, 2.4f)
+        assertTrue("Doorway exit route must be accepted", doorRoute is TapNavigationResult.AcceptedPath)
+        var exited = false
+        for (tick in 0 until 360) {
+            if (nav.step(1f / 60f)) exited = true
+            assertAvatarClearOfAllObstacles(nav, "doorway_exit_tick_$tick")
+            if (exited) break
+        }
+        assertTrue("Avatar must pass cleanly through the doorway into the courtyard", exited)
+    }
+
+    @Test
+    fun landscapeOpeningShot_placesHomeLeft_avatarCenter_poolRight_clearsColumn_andWalksViaThumbstick() {
+        val nav = CourtyardNavigationEngine()
+        val cam = CourtyardCameraRig()
+
+        // Default spawn in the doorway path must be walkable & clear of every obstacle
+        assertAvatarClearOfAllObstacles(nav, "opening_spawn")
+        assertTrue(nav.isWalkablePoint(-1.92f, 3.10f)) // Former foreground column position is now clear!
+
+        // Prime camera rig for landscape NEIGHBORHOOD shot
+        repeat(45) {
+            cam.update(
+                dtSec = 1f / 60f,
+                cameraMode = CameraMode.NEIGHBORHOOD,
+                avatarPos = nav.avatarPos,
+                waypoints = nav.currentWaypoints,
+                destinationPos = nav.currentDestination,
+                gardenProgress = 0f,
+                orbitOffsetDeg = 0f,
+                panOffsetX = 0f,
+                panOffsetZ = 0f,
+                zoomRadius = CourtyardCameraRig.DEFAULT_ZOOM_RADIUS,
+                reduceMotion = false
+            )
+        }
+        assertFalse("Initial landscape camera clipped a wall", cam.isInsideAnyWallOrCeiling(cam.eye))
+
+        // Camera horizontal screen-right basis vector: cross(forwardXZ, up)
+        val fx = cam.lookAt.x - cam.eye.x
+        val fz = cam.lookAt.z - cam.eye.z
+        val fLen = hypot(fx, fz)
+        val fwdX = fx / fLen
+        val fwdZ = fz / fLen
+        val rightX = -fwdZ
+        val rightZ = fwdX
+        fun projectScreenX(wx: Float, wz: Float): Float =
+            (wx - cam.lookAt.x) * rightX + (wz - cam.lookAt.z) * rightZ
+
+        val homeTableScreenX = projectScreenX(-3.32f, 1.82f)
+        val avatarScreenX = projectScreenX(nav.avatarPos.x, nav.avatarPos.z)
+        val poolScreenX = projectScreenX(0.0f, 0.0f)
+
+        assertTrue("Home + table ($homeTableScreenX) must sit left of avatar ($avatarScreenX)", homeTableScreenX < avatarScreenX - 0.8f)
+        assertTrue("Avatar ($avatarScreenX) must sit near horizontal center", abs(avatarScreenX) < 0.7f)
+        assertTrue("Courtyard pool ($poolScreenX) must sit right of avatar ($avatarScreenX)", poolScreenX > avatarScreenX + 0.8f)
+
+        // Walk out along the stone path from Home into Courtyard using camera-relative thumbstick input
+        for (tick in 0 until 90) {
+            nav.stepDirectVelocity(rightX, rightZ, 1f / 60f, speedScale = 0.9f)
+            assertAvatarClearOfAllObstacles(nav, "thumbstick_courtyard_walk_$tick")
+            cam.update(
+                dtSec = 1f / 60f,
+                cameraMode = CameraMode.NEIGHBORHOOD,
+                avatarPos = nav.avatarPos,
+                waypoints = nav.currentWaypoints,
+                destinationPos = nav.currentDestination,
+                gardenProgress = 0f,
+                orbitOffsetDeg = 0f,
+                panOffsetX = 0f,
+                panOffsetZ = 0f,
+                zoomRadius = CourtyardCameraRig.DEFAULT_ZOOM_RADIUS,
+                reduceMotion = false
+            )
+            assertFalse("Camera clipped during thumbstick courtyard walk", cam.isInsideAnyWallOrCeiling(cam.eye))
+        }
+        assertTrue("Avatar should advance noticeably toward courtyard", nav.avatarPos.x > -0.4f)
+    }
 }
+

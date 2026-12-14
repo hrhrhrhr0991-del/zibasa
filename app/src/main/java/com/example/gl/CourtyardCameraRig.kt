@@ -76,9 +76,9 @@ class CourtyardCameraRig {
     companion object {
         const val CAMERA_MARGIN = 0.48f
         const val MIN_ARM_DIST = 3.20f
-        const val DEFAULT_ZOOM_RADIUS = 7.60f
-        const val MIN_ZOOM_RADIUS = 5.40f
-        const val MAX_ZOOM_RADIUS = 9.80f
+        const val DEFAULT_ZOOM_RADIUS = 6.35f
+        const val MIN_ZOOM_RADIUS = 4.60f
+        const val MAX_ZOOM_RADIUS = 9.20f
     }
 
     // 3D architectural colliders preventing camera from clipping into walls, turquoise tiles, or cutaway rafters
@@ -95,9 +95,10 @@ class CourtyardCameraRig {
         WallBox3D("bazaar_pergola_3d", 1.72f, 4.68f, 0.0f, 2.60f, -3.32f, -1.85f)
     )
 
-    var eye: Vec3 = Vec3(-0.35f, 5.45f, 7.85f)
+    // Initial landscape composition: Left = Home & Care Table, Center = Avatar on stone path, Right = Courtyard entrance & Tiled Pool
+    var eye: Vec3 = Vec3(-2.60f, 3.32f, 7.12f)
         private set
-    var lookAt: Vec3 = Vec3(-1.45f, 0.85f, 1.45f)
+    var lookAt: Vec3 = Vec3(-1.80f, 0.80f, 1.48f)
         private set
     var currentArmDist: Float = DEFAULT_ZOOM_RADIUS
         private set
@@ -135,8 +136,8 @@ class CourtyardCameraRig {
 
         when (cameraMode) {
             CameraMode.CARE_TABLE_CLOSEUP -> {
-                desiredLook = Vec3(LocationId.HOME.worldX - 0.04f, 1.12f, LocationId.HOME.worldZ - 0.04f)
-                desiredEyeRaw = Vec3(LocationId.HOME.worldX + 0.16f, 2.02f, LocationId.HOME.worldZ + 2.18f)
+                desiredLook = Vec3(LocationId.HOME.worldX - 0.04f, 1.00f, LocationId.HOME.worldZ - 0.04f)
+                desiredEyeRaw = Vec3(LocationId.HOME.worldX + 0.16f, 1.90f, LocationId.HOME.worldZ + 2.18f)
                 desiredArm = desiredLook.distTo(desiredEyeRaw)
             }
             CameraMode.WORKSHOP_TABLE_CLOSEUP -> {
@@ -151,36 +152,39 @@ class CourtyardCameraRig {
                 desiredArm = desiredLook.distTo(desiredEyeRaw)
             }
             CameraMode.NEIGHBORHOOD -> {
-                // Frame avatar, intermediate path midpoint, and destination simultaneously!
                 val pathMid = if (waypoints.size >= 2) waypoints[waypoints.size / 2] else destinationPos
                 val span = hypot(destinationPos.x - avatarPos.x, destinationPos.z - avatarPos.z)
 
-                // Weight smoothly toward avatar + path/destination so all three fit comfortably in frame
-                val destWeight = if (span > 0.35f) 0.38f else 0.18f
-                val midWeight = if (span > 1.5f) 0.12f else 0.0f
+                // Keep avatar + path ahead + destination framed cleanly in wide landscape viewport:
+                // At spawn (-1.95, 2.52), small forward bias (+0.15, -1.04) centers avatar while showing Home/Table left & Pool right!
+                val destWeight = if (span > 0.35f) 0.32f else 0.0f
+                val midWeight = if (span > 1.5f) 0.10f else 0.0f
                 val avatarWeight = 1f - destWeight - midWeight
 
-                val lx = (avatarPos.x * avatarWeight + destinationPos.x * destWeight + pathMid.x * midWeight + panOffsetX)
-                    .coerceIn(-4.1f, 4.1f)
-                val lz = (avatarPos.z * avatarWeight + destinationPos.z * destWeight + pathMid.z * midWeight + panOffsetZ)
-                    .coerceIn(-3.1f, 3.4f)
-                desiredLook = Vec3(lx, 0.86f, lz)
+                val forwardBiasX = if (span > 0.35f) 0.10f else 0.15f
+                val forwardBiasZ = if (span > 0.35f) -0.45f else -1.04f
 
-                // Gently expand arm distance when destination is far so avatar + path + destination stay in frame
-                val spanBoost = ((span - 3.6f) * 0.36f).coerceIn(0f, 2.1f)
+                val lx = (avatarPos.x * avatarWeight + destinationPos.x * destWeight + pathMid.x * midWeight + forwardBiasX + panOffsetX)
+                    .coerceIn(-3.6f, 3.8f)
+                val lz = (avatarPos.z * avatarWeight + destinationPos.z * destWeight + pathMid.z * midWeight + forwardBiasZ + panOffsetZ)
+                    .coerceIn(-2.8f, 3.2f)
+                desiredLook = Vec3(lx, 0.80f, lz)
+
+                val spanBoost = ((span - 3.6f) * 0.32f).coerceIn(0f, 1.8f)
                 val targetRadius = (zoomRadius + spanBoost).coerceIn(MIN_ZOOM_RADIUS, MAX_ZOOM_RADIUS)
                 smoothedOrbitDeg = if (reduceMotion) {
                     orbitOffsetDeg
                 } else {
                     smoothedOrbitDeg + (orbitOffsetDeg - smoothedOrbitDeg) * (1f - exp(-6.5f * dt))
                 }
-                val azimuthRad = Math.toRadians((18f + smoothedOrbitDeg).toDouble()).toFloat()
-                val elevationY = (targetRadius * 0.68f).coerceIn(3.85f, 6.80f)
+                // -8 deg azimuth frames open studio/table on left, avatar center, doorway+tiled pool right
+                val azimuthRad = Math.toRadians((-8f + smoothedOrbitDeg).toDouble()).toFloat()
+                val elevationY = (targetRadius * 0.52f).coerceIn(2.85f, 5.40f)
 
                 desiredEyeRaw = Vec3(
-                    x = (lx + sin(azimuthRad) * targetRadius).coerceIn(-5.7f, 6.2f),
+                    x = (lx + sin(azimuthRad) * targetRadius).coerceIn(-5.6f, 6.0f),
                     y = elevationY,
-                    z = (lz + cos(azimuthRad) * targetRadius).coerceIn(1.35f, 10.6f)
+                    z = (lz + cos(azimuthRad) * targetRadius).coerceIn(1.35f, 10.2f)
                 )
                 desiredArm = desiredLook.distTo(desiredEyeRaw)
             }

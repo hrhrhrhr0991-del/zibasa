@@ -8,12 +8,14 @@ import com.example.model.CompletedMissionRecord
 import com.example.model.GraphicsQuality
 import com.example.model.LOCAL_SAVE_SCHEMA_VERSION
 import com.example.model.LedgerEntry
+import com.example.model.LocationId
 import com.example.model.PlayerProfile
 import com.example.model.ProfileMode
 import com.example.model.SaveEnvelope
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
 
 sealed class SaveLoadResult {
     data class Loaded(val envelope: SaveEnvelope) : SaveLoadResult()
@@ -63,12 +65,21 @@ class ProfileStorage(private val context: Context) {
 
     fun save(envelope: SaveEnvelope) {
         val serialized = serialize(envelope).toString(2)
+        val bytes = serialized.toByteArray(Charsets.UTF_8)
         if (mainFile.exists()) {
             runCatching { mainFile.copyTo(backupFile, overwrite = true) }
         }
-        tempFile.writeText(serialized)
+        FileOutputStream(tempFile).use { fos ->
+            fos.write(bytes)
+            fos.flush()
+            runCatching { fos.fd.sync() }
+        }
         if (!tempFile.renameTo(mainFile)) {
-            mainFile.writeText(serialized)
+            FileOutputStream(mainFile).use { fos ->
+                fos.write(bytes)
+                fos.flush()
+                runCatching { fos.fd.sync() }
+            }
             tempFile.delete()
         }
     }
@@ -154,6 +165,7 @@ class ProfileStorage(private val context: Context) {
             pcObj.put("quizScore", p.personalCareNote.quizScore)
             pcObj.put("quizCompleted", p.personalCareNote.quizCompleted)
             obj.put("personalCareNote", pcObj)
+            obj.put("lastLocation", p.lastLocation.name)
 
             profilesArr.put(obj)
         }
@@ -241,7 +253,7 @@ class ProfileStorage(private val context: Context) {
                     profileId = obj.getString("profileId"),
                     nickname = obj.getString("nickname"),
                     mode = mode,
-                    avatarStyle = AvatarStyle.fromKey(obj.optString("avatarStyle", null)),
+                    avatarStyle = AvatarStyle.fromKey(obj.optString("avatarStyle", "").ifEmpty { null }),
                     coins = obj.getInt("coins"),
                     startingGrantAwarded = obj.optBoolean("startingGrantAwarded", true),
                     inventory = inv,
@@ -257,7 +269,10 @@ class ProfileStorage(private val context: Context) {
                     lastPlayedAtMs = obj.optLong("lastPlayedAtMs", System.currentTimeMillis()),
                     earnedTodayDateKey = obj.optString("earnedTodayDateKey", ""),
                     earnedTodayCoins = obj.optInt("earnedTodayCoins", 0),
-                    personalCareNote = personalCare
+                    personalCareNote = personalCare,
+                    lastLocation = runCatching {
+                        LocationId.valueOf(obj.optString("lastLocation", LocationId.HOME.name))
+                    }.getOrDefault(LocationId.HOME)
                 )
             )
         }

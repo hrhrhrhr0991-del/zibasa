@@ -13,7 +13,7 @@
     <string name="label_bag">کیف و ویترین</string>
     <string name="label_missions">مأموریت‌ها</string>
     <string name="label_care_table">میز مراقبت</string>
-    <string name="label_seed_data">دادهٔ نمونه (آفلاین)</string>
+    <string name="label_seed_data">آفلاین (نسخهٔ محلی)</string>
     <string name="label_cached_offline">کش آفلاین</string>
     <string name="label_online_panel">متصل به پنل</string>
     <string name="label_coming_soon">در حال آماده‌سازی</string>

@@ -9,9 +9,11 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -95,6 +97,7 @@ fun ShahrKandooApp(
                     viewModel.onForegroundResumed()
                 }
                 Lifecycle.Event.ON_PAUSE -> {
+                    glView.setJoystickInput(0f, 0f)
                     glView.onPause()
                     viewModel.onBackgroundPaused()
                 }
@@ -104,6 +107,14 @@ fun ShahrKandooApp(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    LaunchedEffect(uiState.screen, uiState.gardenRun.active, uiState.workshopGame.active, uiState.marketGame.active, uiState.careTable.active) {
+        if (uiState.screen != AppScreen.WORLD ||
+            uiState.gardenRun.active || uiState.workshopGame.active || uiState.marketGame.active || uiState.careTable.active
+        ) {
+            glView.setJoystickInput(0f, 0f)
         }
     }
 
@@ -213,7 +224,8 @@ fun ShahrKandooApp(
                                 },
                                 onOpenNotebook = { tab -> viewModel.openNotebook(tab) },
                                 onDismissGuideHint = { viewModel.dismissGuideHint() },
-                                onBackToTitle = { viewModel.returnToTitle() }
+                                onBackToTitle = { viewModel.returnToTitle() },
+                                onJoystickMove = { jx, jy -> glView.setJoystickInput(jx, jy) }
                             )
                             if (uiState.gardenRoutePickerOpen) {
                                 val gardenCfg = uiState.configSync.activeConfig.missions.firstOrNull { it.type == "garden" }
@@ -296,8 +308,8 @@ fun ShahrKandooApp(
                 exit = fadeOut(),
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .statusBarsPadding()
-                    .padding(top = 74.dp, start = 20.dp, end = 20.dp)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(top = 56.dp, start = 20.dp, end = 20.dp)
             ) {
                 Surface(
                     shape = RoundedCornerShape(16.dp),

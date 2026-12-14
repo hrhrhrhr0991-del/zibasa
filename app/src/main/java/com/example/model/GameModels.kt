@@ -46,7 +46,7 @@ enum class GraphicsQuality(val persianLabel: String) {
 }
 
 enum class ConfigSource(val persianBadge: String) {
-    SEED("دادهٔ نمونه (آفلاین)"),
+    SEED("آفلاین (نسخهٔ محلی)"),
     CACHED_OFFLINE("کش آفلاین"),
     ONLINE_PANEL("متصل به پنل")
 }
@@ -97,7 +97,7 @@ data class ConfigSyncState(
     val etag: String? = null,
     val lastCheckedAtMs: Long = 0L,
     val lastError: String? = null,
-    val revisionDiagnostic: String = "نسخهٔ فعال: ۱ (دادهٔ نمونه)"
+    val revisionDiagnostic: String = "نسخهٔ تنظیمات: ۱ (آفلاین)"
 )
 
 data class LedgerEntry(
@@ -159,7 +159,8 @@ data class PlayerProfile(
     val lastPlayedAtMs: Long = System.currentTimeMillis(),
     val earnedTodayDateKey: String = "",
     val earnedTodayCoins: Int = 0,
-    val personalCareNote: AdultPersonalCareNote = AdultPersonalCareNote()
+    val personalCareNote: AdultPersonalCareNote = AdultPersonalCareNote(),
+    val lastLocation: LocationId = LocationId.HOME
 )
 
 data class AppSettings(

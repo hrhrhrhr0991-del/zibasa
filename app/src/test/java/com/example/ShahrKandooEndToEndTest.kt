@@ -300,4 +300,53 @@ class ShahrKandooEndToEndTest {
         assertEquals(105, vm.uiState.value.marketGame.budgetCap)
         assertTrue(vm.uiState.value.marketGame.customerName.contains("سارا"))
     }
+
+    @Test
+    fun coldRestart_preservesLastLocation_coins_inventory_andUpgradesV1SavesWithoutLoss() {
+        val vm1 = GameViewModel(app, storage, configRepo, mutedAudio)
+        vm1.createProfile("مریم", ProfileMode.ADULT, AvatarStyle.SUNSET_CLAY)
+        vm1.selectLocation(LocationId.WORKSHOP)
+        vm1.onBackgroundPaused()
+
+        // Cold restart: fresh ViewModel reading disk
+        val vm2 = GameViewModel(app, storage, configRepo, mutedAudio)
+        assertEquals("مریم", vm2.uiState.value.activeProfile?.nickname)
+        assertEquals(LocationId.WORKSHOP, vm2.uiState.value.selectedLocation)
+        vm2.startOrContinueFromTitle()
+        assertEquals(LocationId.WORKSHOP, vm2.uiState.value.selectedLocation)
+
+        // Legacy v1 save JSON without "lastLocation" must upgrade cleanly without losing progress
+        val legacyJson = """
+            {
+              "schemaVersion": 1,
+              "activeProfileId": "legacy-1",
+              "settings": {"apiBaseUrl": "", "muted": true, "reduceMotion": false, "graphicsQuality": "STANDARD"},
+              "profiles": [{
+                "schemaVersion": 1,
+                "profileId": "legacy-1",
+                "nickname": "بازیکن قدیم",
+                "mode": "FAMILY",
+                "avatarStyle": "potter_teal",
+                "coins": 145,
+                "startingGrantAwarded": true,
+                "inventory": ["starter_jar"],
+                "ledger": [],
+                "completedMissions": [],
+                "episode": 2,
+                "festivalCompleted": false,
+                "stallUpgraded": false,
+                "tutorialStep": 3,
+                "recentMissionHistory": []
+              }]
+            }
+        """.trimIndent()
+        storage.writeRawForTesting(legacyJson)
+        val vmUpgraded = GameViewModel(app, storage, configRepo, mutedAudio)
+        assertNull(vmUpgraded.uiState.value.corruptionError)
+        assertEquals("بازیکن قدیم", vmUpgraded.uiState.value.activeProfile?.nickname)
+        assertEquals(145, vmUpgraded.uiState.value.activeProfile?.coins)
+        assertTrue("starter_jar" in vmUpgraded.uiState.value.activeProfile!!.inventory)
+        assertEquals(2, vmUpgraded.uiState.value.activeProfile?.episode)
+        assertEquals(LocationId.HOME, vmUpgraded.uiState.value.selectedLocation)
+    }
 }

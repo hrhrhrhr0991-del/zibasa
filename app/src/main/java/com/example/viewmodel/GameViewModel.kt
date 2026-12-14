@@ -226,9 +226,12 @@ class GameViewModel(
         when (val result = storage.load()) {
             is SaveLoadResult.Loaded -> {
                 soundEngine.isMuted = result.envelope.settings.muted
+                val restoredActive = result.envelope.profiles.firstOrNull { it.profileId == result.envelope.activeProfileId }
+                    ?: result.envelope.profiles.firstOrNull()
                 _uiState.update {
                     it.copy(
                         saveEnvelope = result.envelope,
+                        selectedLocation = restoredActive?.lastLocation ?: LocationId.HOME,
                         corruptionError = null,
                         corruptionHasBackup = false
                     )
@@ -292,7 +295,7 @@ class GameViewModel(
         pollingJob?.cancel()
         pollingJob = null
         val env = _uiState.value.saveEnvelope
-        if (env.profiles.isNotEmpty()) {
+        if (env.profiles.isNotEmpty() || env.settings != AppSettings()) {
             persistEnvelope(env)
         }
     }
@@ -329,9 +332,56 @@ class GameViewModel(
         soundEngine.playWoodTap()
         val profile = _uiState.value.activeProfile
         if (profile == null) {
-            _uiState.update { it.copy(screen = AppScreen.CREATE_PROFILE) }
+            createStarterProfileAndEnterCourtyard()
         } else {
-            _uiState.update { it.copy(screen = AppScreen.WORLD) }
+            _uiState.update {
+                it.copy(
+                    screen = AppScreen.WORLD,
+                    selectedLocation = profile.lastLocation
+                )
+            }
+        }
+    }
+
+    private fun createStarterProfileAndEnterCourtyard() {
+        val now = System.currentTimeMillis()
+        val startingCoins = _uiState.value.configSync.activeConfig.economy.startingCoins
+        val newProfileId = UUID.randomUUID().toString()
+        val initialLedger = listOf(
+            LedgerEntry(
+                type = "STARTING_GRANT",
+                amount = startingCoins,
+                timestampMs = now,
+                note = "اعتبار آغاز ورود به شهر کندو",
+                refId = "start_$newProfileId"
+            )
+        )
+        val profile = PlayerProfile(
+            profileId = newProfileId,
+            nickname = "هنرمند شهر کندو",
+            mode = ProfileMode.FAMILY,
+            avatarStyle = AvatarStyle.POTTER_TEAL,
+            coins = startingCoins,
+            startingGrantAwarded = true,
+            ledger = initialLedger,
+            startedAtMs = now,
+            lastPlayedAtMs = now,
+            earnedTodayDateKey = todayKey(),
+            lastLocation = LocationId.HOME
+        )
+        val env = _uiState.value.saveEnvelope
+        val updatedEnv = env.copy(
+            activeProfileId = profile.profileId,
+            profiles = env.profiles + profile
+        )
+        persistEnvelope(updatedEnv)
+        _uiState.update {
+            it.copy(
+                saveEnvelope = updatedEnv,
+                screen = AppScreen.WORLD,
+                selectedLocation = LocationId.HOME,
+                profileSwitcherOpen = false
+            )
         }
     }
 
@@ -378,7 +428,8 @@ class GameViewModel(
             ledger = initialLedger,
             startedAtMs = now,
             lastPlayedAtMs = now,
-            earnedTodayDateKey = todayKey()
+            earnedTodayDateKey = todayKey(),
+            lastLocation = LocationId.GARDEN
         )
         val env = _uiState.value.saveEnvelope
         val updatedEnv = env.copy(
@@ -423,12 +474,13 @@ class GameViewModel(
         persistEnvelope(updatedEnv)
         cancelActiveMiniGames()
         soundEngine.playWoodTap()
+        val switchedProfile = updatedEnv.profiles.firstOrNull { it.profileId == profileId }
         _uiState.update {
             it.copy(
                 saveEnvelope = updatedEnv,
                 profileSwitcherOpen = false,
                 screen = AppScreen.WORLD,
-                selectedLocation = LocationId.HOME,
+                selectedLocation = switchedProfile?.lastLocation ?: LocationId.HOME,
                 notebookOpen = false
             )
         }
@@ -476,8 +528,15 @@ class GameViewModel(
         _uiState.update { state ->
             val p = state.activeProfile
             val nextTut = if (p != null && p.tutorialStep == 0 && location == LocationId.GARDEN) 1 else p?.tutorialStep ?: 0
-            val updatedEnv = if (p != null && nextTut != p.tutorialStep) {
-                replaceProfile(state.saveEnvelope, p.copy(tutorialStep = nextTut))
+            val updatedEnv = if (p != null && (nextTut != p.tutorialStep || p.lastLocation != location)) {
+                replaceProfile(
+                    state.saveEnvelope,
+                    p.copy(
+                        tutorialStep = nextTut,
+                        lastLocation = location,
+                        lastPlayedAtMs = System.currentTimeMillis()
+                    )
+                )
             } else state.saveEnvelope
             if (updatedEnv !== state.saveEnvelope) persistEnvelope(updatedEnv)
             state.copy(
@@ -1363,6 +1422,16 @@ class GameViewModel(
 
     private fun persistEnvelope(envelope: SaveEnvelope) {
         storage.save(envelope)
+    }
+
+    override fun onCleared() {
+        pollingJob?.cancel()
+        gardenTimerJob?.cancel()
+        val env = _uiState.value.saveEnvelope
+        if (env.profiles.isNotEmpty() || env.settings != AppSettings()) {
+            runCatching { storage.save(env) }
+        }
+        super.onCleared()
     }
 
     private fun todayKey(): String =

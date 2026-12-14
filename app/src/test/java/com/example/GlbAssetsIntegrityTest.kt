@@ -111,4 +111,43 @@ class GlbAssetsIntegrityTest {
             workshopPlasterMaxY <= workshopTileMinY + 0.005f
         )
     }
+
+    @Test
+    fun regeneratedMeshes_haveFiniteUvs_andAvatarBootsAreGrounded() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val assets = app.assets
+
+        val avatarBytes = assets.open("models/avatar_artisan.glb").use { it.readBytes() }
+        val avatar = GlbMeshLoader.parseGlb(avatarBytes, "models/avatar_artisan.glb")
+        for (nodeName in listOf("leg_left", "leg_right")) {
+            val node = avatar.findNode(nodeName)!!
+            var minY = Float.POSITIVE_INFINITY
+            for (prim in node.primitives) {
+                val verts = prim.interleavedVertices
+                var i = 0
+                while (i < verts.size) {
+                    val y = verts[i + 1]
+                    val u = verts[i + 6]
+                    val v = verts[i + 7]
+                    assertTrue("Non-finite UV in $nodeName", u.isFinite() && v.isFinite())
+                    if (y < minY) minY = y
+                    i += 12
+                }
+            }
+            assertTrue("Boot sole in $nodeName ($minY) should sit cleanly around -0.48m", minY in -0.50f..-0.46f)
+        }
+
+        val homeBytes = assets.open("models/home_cutaway.glb").use { it.readBytes() }
+        val home = GlbMeshLoader.parseGlb(homeBytes, "models/home_cutaway.glb")
+        val homeNode = home.findNode("home_structure")!!
+        for (prim in homeNode.primitives) {
+            val verts = prim.interleavedVertices
+            var i = 0
+            while (i < verts.size) {
+                assertTrue("Non-finite UV in home_cutaway ${prim.material.name}", verts[i + 6].isFinite() && verts[i + 7].isFinite())
+                i += 12
+            }
+        }
+    }
 }
+

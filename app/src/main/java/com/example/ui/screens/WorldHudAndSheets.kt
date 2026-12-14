@@ -2,6 +2,9 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,17 +13,21 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -58,19 +65,30 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlin.math.hypot
 import com.example.model.AdultPersonalCareNote
 import com.example.model.ConfigSource
 import com.example.model.GraphicsQuality
@@ -98,38 +116,39 @@ fun WorldMinimalHud(
     onPrimaryInteract: () -> Unit,
     onOpenNotebook: (NotebookTab) -> Unit,
     onDismissGuideHint: () -> Unit,
-    onBackToTitle: () -> Unit
+    onBackToTitle: () -> Unit,
+    onJoystickMove: (Float, Float) -> Unit = { _, _ -> }
 ) {
     val profile = uiState.activeProfile ?: return
     val loc = uiState.selectedLocation
+    val hostLayoutDir = LocalLayoutDirection.current
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
-        // TOP BAR: Clean & minimal — ONLY Destination + subtle offline tag + Coin Counter (wraps gracefully at 1.6x font!)
+        // TOP BAR: Clean & minimal for landscape — Location, subtle dismissible hint, and Coin Counter
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.TopCenter),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = CreamSoft.copy(alpha = 0.95f),
+                    shape = RoundedCornerShape(18.dp),
+                    color = CreamSoft.copy(alpha = 0.93f),
                     border = BorderStroke(1.dp, WarmAmber.copy(alpha = 0.65f)),
                     shadowElevation = 4.dp
                 ) {
                     Row(
-                        modifier = Modifier.padding(start = 2.dp, end = 12.dp, top = 2.dp, bottom = 2.dp),
+                        modifier = Modifier.padding(start = 2.dp, end = 10.dp, top = 2.dp, bottom = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         IconButton(
@@ -144,7 +163,7 @@ fun WorldMinimalHud(
                                 tint = DeepForest
                             )
                         }
-                        Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                        Column(modifier = Modifier.padding(vertical = 2.dp)) {
                             Text(
                                 text = loc.persianName,
                                 style = MaterialTheme.typography.titleSmall,
@@ -172,8 +191,8 @@ fun WorldMinimalHud(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = DeepForest.copy(alpha = 0.95f),
+                    shape = RoundedCornerShape(18.dp),
+                    color = DeepForest.copy(alpha = 0.93f),
                     border = BorderStroke(1.2.dp, WarmAmber),
                     shadowElevation = 4.dp,
                     modifier = Modifier
@@ -182,7 +201,7 @@ fun WorldMinimalHud(
                         .testTag("hud_coin_counter")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
@@ -203,10 +222,10 @@ fun WorldMinimalHud(
                 }
             }
 
-            // Contextual readable guide card (14-15sp) shown ONLY when needed and dismissible
+            // Compact dismissible hint strip (stays slim along top edge in landscape)
             val tutorialHint = if (uiState.guideHintDismissed) null else when {
                 profile.episode == 1 && profile.completedMissions.none { it.missionType != "routine" } ->
-                    "راهنما: روی باغچه بزن (یا از نقشه انتخاب کن) و ۳ سبد را به مشتری برسان."
+                    "راهنما: با اهرم چپ روی سنگ‌فرش به سمت حیاط و باغچه حرکت کن."
                 profile.episode == 1 && "starter_jar" !in profile.inventory ->
                     "راهنما: از دفترچه، «ظرف مراقبت مجازی» (۸۰ سکه) را برای میزت بخر."
                 profile.episode == 1 && profile.completedMissions.none { it.missionType == "routine" } ->
@@ -220,23 +239,23 @@ fun WorldMinimalHud(
 
             if (tutorialHint != null) {
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = CreamSoft.copy(alpha = 0.96f),
-                    border = BorderStroke(1.dp, PersianTileTeal.copy(alpha = 0.55f)),
-                    shadowElevation = 3.dp,
+                    shape = RoundedCornerShape(14.dp),
+                    color = CreamSoft.copy(alpha = 0.92f),
+                    border = BorderStroke(1.dp, PersianTileTeal.copy(alpha = 0.50f)),
+                    shadowElevation = 2.dp,
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .widthIn(max = 460.dp)
                         .testTag("scene_tutorial_hint")
                 ) {
                     Row(
-                        modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                        modifier = Modifier.padding(start = 10.dp, end = 2.dp, top = 2.dp, bottom = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
                             text = tutorialHint,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.labelLarge,
                             color = DeepForest,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                         IconButton(
                             onClick = onDismissGuideHint,
@@ -244,67 +263,180 @@ fun WorldMinimalHud(
                                 .size(48.dp)
                                 .testTag("dismiss_guide_hint_button")
                         ) {
-                            Icon(Icons.Default.Close, contentDescription = "بستن راهنما", tint = DeepForest)
+                            Icon(Icons.Default.Close, contentDescription = "بستن راهنما", tint = DeepForest, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
             }
         }
 
-        // BOTTOM BAR: Unobstructed — ONLY 1 Primary Task CTA + Pull-up Notebook & Map drawer trigger
-        Row(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .widthIn(max = 560.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            val primaryLabel = when (loc) {
-                LocationId.HOME -> "باز کردن میز مراقبت"
-                LocationId.GARDEN -> "شروع کار باغچه"
-                LocationId.WORKSHOP -> "سفارش کارگاه سفال"
-                LocationId.MARKET -> "چیدمان غرفهٔ بازار"
-            }
-            Button(
-                onClick = onPrimaryInteract,
+        // BOTTOM LANDSCAPE THUMB CONTROLS (explicit physical Left / Right regardless of RTL locale):
+        // Left thumb -> Virtual movement thumbstick | Right thumb -> Contextual action + Notebook
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Row(
                 modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 56.dp)
-                    .testTag("primary_interact_button"),
-                shape = RoundedCornerShape(18.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = WarmAmber, contentColor = DeepForest)
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom
             ) {
-                Icon(locationIcon(loc), contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = primaryLabel,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                VirtualMovementJoystick(
+                    onJoystickMove = onJoystickMove,
+                    modifier = Modifier.testTag("movement_joystick")
                 )
-            }
 
-            FilledTonalButton(
-                onClick = { onOpenNotebook(NotebookTab.MAP) },
-                modifier = Modifier
-                    .heightIn(min = 56.dp)
-                    .testTag("notebook_button"),
-                shape = RoundedCornerShape(18.dp),
-                colors = ButtonDefaults.filledTonalButtonColors(
-                    containerColor = DeepForest.copy(alpha = 0.95f),
-                    contentColor = CreamSoft
-                )
-            ) {
-                Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = "دفترچه و نقشه")
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = "دفترچه",
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1
-                )
+                FlowRow(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CompositionLocalProvider(LocalLayoutDirection provides hostLayoutDir) {
+                        val primaryLabel = when (loc) {
+                            LocationId.HOME -> "باز کردن میز مراقبت"
+                            LocationId.GARDEN -> "شروع کار باغچه"
+                            LocationId.WORKSHOP -> "سفارش کارگاه سفال"
+                            LocationId.MARKET -> "چیدمان غرفهٔ بازار"
+                        }
+
+                        FilledTonalButton(
+                            onClick = { onOpenNotebook(NotebookTab.MAP) },
+                            modifier = Modifier
+                                .heightIn(min = 52.dp)
+                                .testTag("notebook_button"),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = DeepForest.copy(alpha = 0.93f),
+                                contentColor = CreamSoft
+                            )
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = "دفترچه و نقشه", modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "دفترچه",
+                                style = MaterialTheme.typography.titleSmall,
+                                maxLines = 1
+                            )
+                        }
+
+                        Button(
+                            onClick = onPrimaryInteract,
+                            modifier = Modifier
+                                .widthIn(min = 120.dp, max = 230.dp)
+                                .heightIn(min = 52.dp)
+                                .testTag("primary_interact_button"),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = WarmAmber, contentColor = DeepForest)
+                        ) {
+                            Icon(locationIcon(loc), contentDescription = null, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = primaryLabel,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun VirtualMovementJoystick(
+    onJoystickMove: (Float, Float) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val density = LocalDensity.current
+    val maxRadiusPx = remember(density) { with(density) { 38.dp.toPx() } }
+    var knobOffsetX by remember { mutableFloatStateOf(0f) }
+    var knobOffsetY by remember { mutableFloatStateOf(0f) }
+
+    Box(
+        modifier = modifier
+            .size(112.dp)
+            .semantics { contentDescription = "اهرم حرکت آواتار" }
+            .pointerInput(maxRadiusPx) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    down.consume()
+                    val center = Offset(size.width / 2f, size.height / 2f)
+
+                    fun emitFromPosition(pos: Offset) {
+                        val rawDx = pos.x - center.x
+                        val rawDy = pos.y - center.y
+                        val dist = hypot(rawDx, rawDy)
+                        val clampedDist = dist.coerceAtMost(maxRadiusPx)
+                        val scale = if (dist > 1e-4f) clampedDist / dist else 0f
+                        knobOffsetX = rawDx * scale
+                        knobOffsetY = rawDy * scale
+                        // Screen up (-Y) maps to +1 forward movement
+                        onJoystickMove(
+                            (knobOffsetX / maxRadiusPx).coerceIn(-1f, 1f),
+                            (-knobOffsetY / maxRadiusPx).coerceIn(-1f, 1f)
+                        )
+                    }
+
+                    emitFromPosition(down.position)
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: event.changes.firstOrNull()
+                        if (change == null || !change.pressed) {
+                            knobOffsetX = 0f
+                            knobOffsetY = 0f
+                            onJoystickMove(0f, 0f)
+                            break
+                        }
+                        change.consume()
+                        emitFromPosition(change.position)
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val baseRadius = size.minDimension * 0.41f
+            drawCircle(
+                color = CreamSurface.copy(alpha = 0.56f),
+                radius = baseRadius,
+                center = center
+            )
+            drawCircle(
+                color = DeepForest.copy(alpha = 0.38f),
+                radius = baseRadius,
+                center = center,
+                style = Stroke(width = 2.dp.toPx())
+            )
+            // Subtle directional tick marks on cardinal axes
+            val tickOffset = baseRadius * 0.72f
+            val tickColor = DeepForest.copy(alpha = 0.45f)
+            drawCircle(tickColor, radius = 2.5.dp.toPx(), center = Offset(center.x, center.y - tickOffset))
+            drawCircle(tickColor, radius = 2.5.dp.toPx(), center = Offset(center.x, center.y + tickOffset))
+            drawCircle(tickColor, radius = 2.5.dp.toPx(), center = Offset(center.x - tickOffset, center.y))
+            drawCircle(tickColor, radius = 2.5.dp.toPx(), center = Offset(center.x + tickOffset, center.y))
+
+            val knobCenter = Offset(center.x + knobOffsetX, center.y + knobOffsetY)
+            drawCircle(
+                color = DeepForest.copy(alpha = 0.22f),
+                radius = 22.dp.toPx(),
+                center = Offset(knobCenter.x, knobCenter.y + 2.dp.toPx())
+            )
+            drawCircle(
+                color = WarmAmber.copy(alpha = 0.94f),
+                radius = 20.dp.toPx(),
+                center = knobCenter
+            )
+            drawCircle(
+                color = DeepForest.copy(alpha = 0.70f),
+                radius = 20.dp.toPx(),
+                center = knobCenter,
+                style = Stroke(width = 2.dp.toPx())
+            )
         }
     }
 }
@@ -899,7 +1031,7 @@ private fun SettingsTabContent(uiState: GameUiState, viewModel: GameViewModel) {
 
     HorizontalDivider()
 
-    Text("تنظیمات پنل محله (GET /api/v1/config)", style = MaterialTheme.typography.titleSmall, color = DeepForest)
+    Text("تنظیمات پنل آنلاین محله (اختیاری)", style = MaterialTheme.typography.titleSmall, color = DeepForest)
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = CreamSoft,
@@ -931,7 +1063,7 @@ private fun SettingsTabContent(uiState: GameUiState, viewModel: GameViewModel) {
         value = urlInput,
         onValueChange = { urlInput = it },
         label = { Text("نشانی HTTPS پنل (اختیاری)") },
-        placeholder = { Text("خالی = مصرف seed.json نمونه") },
+        placeholder = { Text("خالی = اجرای کامل آفلاین") },
         singleLine = true,
         modifier = Modifier
             .fillMaxWidth()

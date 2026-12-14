@@ -76,6 +76,10 @@ class ShahrKandooGLView(
         renderer.snapshot = snapshot
     }
 
+    fun setJoystickInput(x: Float, y: Float) {
+        renderer.setJoystickInput(x, y)
+    }
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
         scaleDetector.onTouchEvent(event)
         val state = renderer.snapshot

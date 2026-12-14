@@ -128,13 +128,24 @@ sealed class TapNavigationResult {
 class CourtyardNavigationEngine {
 
     companion object {
-        const val AVATAR_RADIUS = 0.30f
+        const val AVATAR_RADIUS = 0.34f
         const val WORLD_MIN_X = -6.00f
         const val WORLD_MAX_X = 6.00f
         const val WORLD_MIN_Z = -5.00f
         const val WORLD_MAX_Z = 4.95f
 
-        private const val CELL_SIZE = 0.25f
+        // Exact solid footprint of the wooden Care Table & companion stool in the starting room
+        const val CARE_TABLE_MIN_X = -4.18f
+        const val CARE_TABLE_MAX_X = -2.46f
+        const val CARE_TABLE_MIN_Z = 0.86f
+        const val CARE_TABLE_MAX_Z = 2.38f
+
+        const val CARE_STOOL_MIN_X = -4.64f
+        const val CARE_STOOL_MAX_X = -4.16f
+        const val CARE_STOOL_MIN_Z = 1.82f
+        const val CARE_STOOL_MAX_Z = 2.26f
+
+        private const val CELL_SIZE = 0.20f
         private const val MAX_SPEED = 3.15f        // meters / second
         private const val ACCEL = 9.5f             // meters / second^2
         private const val DECEL = 12.5f            // meters / second^2
@@ -148,14 +159,15 @@ class CourtyardNavigationEngine {
         // Central 8-point star Persian fountain pool (fountain_basin outer coping radius ~1.46 * 1.13 = 1.65)
         CircleObstacle("fountain_pool", 0f, 0f, 1.66f),
 
-        // Home cutaway studio walls, porch column, foreground planter, care table & companion stool
-        // Home origin = (-3.4, 1.9); care table is seated against the back alcove (minZ = 0.80) so no trapped pocket exists behind it
-        BoxObstacle("home_back_wall", -5.12f, -1.68f, 0.46f, 0.80f),
+        // Home cutaway studio walls, porch column, foreground planter, wooden care table & companion stool
+        // Home origin = (-3.4, 1.9); table + kilim front overhang reach z=2.35, sealed cleanly against back arch (z=0.86)
+        BoxObstacle("home_back_wall", -5.12f, -1.68f, 0.46f, 0.86f),
         BoxObstacle("home_left_wall", -5.14f, -4.82f, 0.46f, 3.34f),
-        CircleObstacle("home_porch_column", -1.92f, 3.10f, 0.20f),
+        // Tall column relocated to back-right arch pier (-1.84, 0.74) so foreground & doorway stay open!
+        CircleObstacle("home_porch_column", -1.84f, 0.74f, 0.15f),
         CircleObstacle("home_geranium_pot", -4.78f, 3.48f, 0.32f),
-        BoxObstacle("home_care_table", -4.16f, -2.48f, 0.80f, 2.32f),
-        CircleObstacle("home_care_stool", -4.40f, 2.04f, 0.26f),
+        BoxObstacle("home_care_table", CARE_TABLE_MIN_X, CARE_TABLE_MAX_X, CARE_TABLE_MIN_Z, CARE_TABLE_MAX_Z),
+        BoxObstacle("home_care_stool", CARE_STOOL_MIN_X, CARE_STOOL_MAX_X, CARE_STOOL_MIN_Z, CARE_STOOL_MAX_Z),
 
         // Pottery Workshop kiln building & potter's workbench (origin = (-3.2, -2.8))
         BoxObstacle("workshop_kiln", -4.58f, -1.82f, -4.22f, -2.04f),
@@ -177,9 +189,9 @@ class CourtyardNavigationEngine {
         InteractableProp(
             id = "prop_care_table",
             locationId = LocationId.HOME,
-            boundsMinX = -4.55f, boundsMaxX = -2.35f,
-            boundsMinZ = 1.20f, boundsMaxZ = 2.45f,
-            interactionAnchor = Vec2(-2.72f, 2.86f),
+            boundsMinX = CARE_STOOL_MIN_X, boundsMaxX = CARE_TABLE_MAX_X,
+            boundsMinZ = 1.30f, boundsMaxZ = CARE_TABLE_MAX_Z,
+            interactionAnchor = Vec2(-1.95f, 2.52f),
             facingTarget = Vec2(-3.32f, 1.82f)
         ),
         InteractableProp(
@@ -215,7 +227,7 @@ class CourtyardNavigationEngine {
     // Live avatar kinematic state
     var avatarPos: Vec2 = interactionAnchorFor(LocationId.HOME)
         private set
-    var avatarFacingDeg: Float = 32f
+    var avatarFacingDeg: Float = 68f
         private set
     var currentSpeed: Float = 0f
         private set
@@ -333,6 +345,39 @@ class CourtyardNavigationEngine {
     }
 
     /**
+     * Routes the avatar directly up to the closest unobstructed floor spot on the near edge
+     * of the starting-room wooden table (never inside the table or stool, and never behind the wall).
+     */
+    fun requestApproachCareTable(): TapNavigationResult {
+        val nearEdgeTarget = computeNearEdgeCareTableAnchor(avatarPos)
+        val facing = facingTargetFor(LocationId.HOME)
+        val path = computePath(avatarPos, nearEdgeTarget)
+            ?: return TapNavigationResult.Blocked("home_care_table", nearEdgeTarget)
+        setActivePath(path, facing)
+        return TapNavigationResult.AcceptedPath(
+            destination = nearEdgeTarget,
+            waypoints = path,
+            matchedLocation = LocationId.HOME,
+            snappedToAnchor = true
+        )
+    }
+
+    fun computeNearEdgeCareTableAnchor(from: Vec2): Vec2 {
+        val candidate = if (from.x > CARE_TABLE_MAX_X + 0.15f && from.z < CARE_TABLE_MAX_Z + 0.20f) {
+            // Approaching from the East doorway side -> stop cleanly beside the right edge
+            Vec2(CARE_TABLE_MAX_X + AVATAR_RADIUS + 0.06f, from.z.coerceIn(1.32f, CARE_TABLE_MAX_Z))
+        } else {
+            // Approaching from the room floor / courtyard front -> stop cleanly at the near edge
+            Vec2(from.x.coerceIn(-4.10f, -2.55f), CARE_TABLE_MAX_Z + AVATAR_RADIUS + 0.06f)
+        }
+        return if (isWalkablePoint(candidate.x, candidate.z, AVATAR_RADIUS)) {
+            candidate
+        } else {
+            interactionAnchorFor(LocationId.HOME)
+        }
+    }
+
+    /**
      * Validates a raw world-space ground tap before committing a destination:
      * 1. If the tap lands on an interactable prop (e.g. Care Table, Workshop, Bazaar), routes to its
      *    verified interaction anchor beside the prop — NEVER the middle of the model!
@@ -341,9 +386,12 @@ class CourtyardNavigationEngine {
      * 3. Otherwise verifies walkability AND A* reachability from the avatar's current position.
      */
     fun requestTapDestination(tapX: Float, tapZ: Float): TapNavigationResult {
-        // 1. Check interactable props first (walk to interaction point beside prop, not model center!)
+        // 1. Check interactable props first (walk to near edge / interaction point beside prop, not model center!)
         for (prop in interactableProps) {
             if (prop.containsTap(tapX, tapZ, pad = 0.22f)) {
+                if (prop.locationId == LocationId.HOME) {
+                    return requestApproachCareTable()
+                }
                 val path = computePath(avatarPos, prop.interactionAnchor)
                     ?: return TapNavigationResult.Blocked(prop.id, Vec2(tapX, tapZ))
                 setActivePath(path, prop.facingTarget)
@@ -375,24 +423,30 @@ class CourtyardNavigationEngine {
         )
     }
 
-    /** Direct velocity steering with continuous collision sliding (for diagonal corner & stress testing). */
-    fun stepDirectVelocity(dirX: Float, dirZ: Float, dtSec: Float) {
+    /** Direct velocity steering with continuous collision sliding (supports thumbstick analog speed & diagonal tests). */
+    fun stepDirectVelocity(dirX: Float, dirZ: Float, dtSec: Float, speedScale: Float = 1f) {
         if (pausedInBackground) return
         val dt = dtSec.coerceIn(0f, 0.05f)
         if (dt <= 0f) return
         val len = hypot(dirX, dirZ)
-        if (len < 1e-4f) {
+        if (len < 1e-4f || speedScale <= 0.01f) {
             step(dt)
             return
         }
+        // Manual thumbstick steering overrides any previous tap path & target lock
+        activePath.clear()
+        activeFacingTarget = null
+
         val nx = dirX / len
         val nz = dirZ / len
+        val clampedScale = speedScale.coerceIn(0.15f, 1.0f)
         val targetYaw = Math.toDegrees(atan2(nx.toDouble(), nz.toDouble())).toFloat()
         avatarFacingDeg = stepAngleToward(avatarFacingDeg, targetYaw, TURN_RATE_DEG * dt)
 
         val prev = avatarPos
-        val desiredX = prev.x + nx * MAX_SPEED * dt
-        val desiredZ = prev.z + nz * MAX_SPEED * dt
+        val speed = MAX_SPEED * clampedScale
+        val desiredX = prev.x + nx * speed * dt
+        val desiredZ = prev.z + nz * speed * dt
         // Slide safely along obstacles with swept substeps
         avatarPos = moveWithSweptCollision(prev, Vec2(desiredX, desiredZ))
         val moved = prev.distTo(avatarPos)
@@ -489,7 +543,7 @@ class CourtyardNavigationEngine {
         val distToWp = hypot(dx, dz)
 
         if (isFinalWaypoint && distToWp < 0.06f) {
-            avatarPos = resolveCollisions(waypoint.x, waypoint.z)
+            avatarPos = moveWithSweptCollision(avatarPos, waypoint)
             activePath.clear()
             currentSpeed = 0f
             isMoving = false
@@ -551,16 +605,22 @@ class CourtyardNavigationEngine {
         return false
     }
 
+    /**
+     * True incremental swept collision resolution: advances in <= 4cm substeps from the
+     * already-resolved position and resolves all obstacle boundaries BEFORE committing each step,
+     * preventing corner cutting or tunneling into the wooden table or walls.
+     */
     private fun moveWithSweptCollision(from: Vec2, to: Vec2): Vec2 {
-        val dist = from.distTo(to)
-        if (dist < 1e-5f) return resolveCollisions(from.x, from.z)
-        val steps = max(1, (dist / (AVATAR_RADIUS * 0.35f)).toInt() + 1)
-        var cur = from
+        var cur = resolveCollisions(from.x, from.z)
+        val totalDx = to.x - cur.x
+        val totalDz = to.z - cur.z
+        val dist = hypot(totalDx, totalDz)
+        if (dist < 1e-5f) return cur
+        val steps = max(1, (dist / 0.04f).toInt() + 1)
+        val stepDx = totalDx / steps
+        val stepDz = totalDz / steps
         for (i in 1..steps) {
-            val t = i.toFloat() / steps
-            val nx = from.x + (to.x - from.x) * t
-            val nz = from.z + (to.z - from.z) * t
-            cur = resolveCollisions(nx, nz)
+            cur = resolveCollisions(cur.x + stepDx, cur.z + stepDz)
         }
         return cur
     }
@@ -677,7 +737,7 @@ class CourtyardNavigationEngine {
 
     fun hasClearLineOfSight(a: Vec2, b: Vec2, margin: Float = AVATAR_RADIUS): Boolean {
         val dist = a.distTo(b)
-        val steps = max(2, (dist / 0.10f).toInt() + 1)
+        val steps = max(2, (dist / 0.06f).toInt() + 1)
         for (i in 0..steps) {
             val t = i.toFloat() / steps
             val px = a.x + (b.x - a.x) * t

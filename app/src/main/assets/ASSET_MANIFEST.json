@@ -25,9 +25,9 @@
         "leg_left",
         "leg_right"
       ],
-      "vertices": 1918,
+      "vertices": 2238,
       "triangles": 3176,
-      "sizeBytes": 128452
+      "sizeBytes": 143856
     },
     {
       "file": "home_cutaway.glb",
@@ -43,9 +43,9 @@
       "nodes": [
         "home_structure"
       ],
-      "vertices": 2290,
-      "triangles": 4072,
-      "sizeBytes": 145140
+      "vertices": 4496,
+      "triangles": 3376,
+      "sizeBytes": 246944
     },
     {
       "file": "bitter_orange_tree.glb",
@@ -116,9 +116,9 @@
       "nodes": [
         "workshop_building"
       ],
-      "vertices": 1218,
-      "triangles": 2228,
-      "sizeBytes": 79412
+      "vertices": 1744,
+      "triangles": 1532,
+      "sizeBytes": 100496
     },
     {
       "file": "bazaar_stall.glb",
@@ -134,9 +134,9 @@
       "nodes": [
         "bazaar_pavilion"
       ],
-      "vertices": 1003,
+      "vertices": 1963,
       "triangles": 1808,
-      "sizeBytes": 65496
+      "sizeBytes": 111596
     },
     {
       "file": "persian_lantern.glb",
@@ -154,7 +154,7 @@
       ],
       "vertices": 268,
       "triangles": 440,
-      "sizeBytes": 17912
+      "sizeBytes": 17908
     },
     {
       "file": "woven_basket.glb",
@@ -187,9 +187,9 @@
         "care_table",
         "table_lamp_shade"
       ],
-      "vertices": 843,
+      "vertices": 2283,
       "triangles": 1552,
-      "sizeBytes": 56412
+      "sizeBytes": 125572
     },
     {
       "file": "neighbor_npc.glb",
@@ -223,9 +223,9 @@
       "nodes": [
         "skyline_backdrop"
       ],
-      "vertices": 940,
+      "vertices": 1180,
       "triangles": 1704,
-      "sizeBytes": 59888
+      "sizeBytes": 71412
     }
   ],
   "textures": [
@@ -255,14 +255,14 @@
       "path": "assets/textures/tex_walnut_wood.png",
       "size": "256x256",
       "license": "CC0-1.0 (Original Shahr-e Kandoo Art-Target Procedural Texture)",
-      "description": "Deeply carved Persian walnut wood grain with subtle floral rosette relief"
+      "description": "Rich Persian walnut wood grain with warm plank contrast"
     },
     {
       "file": "tex_woven_cloth.png",
       "path": "assets/textures/tex_woven_cloth.png",
       "size": "256x256",
       "license": "CC0-1.0 (Original Shahr-e Kandoo Art-Target Procedural Texture)",
-      "description": "Woven Iranian linen textile with gold embroidered floral hem detail"
+      "description": "Matte woven Iranian linen textile with subtle embroidered hem"
     },
     {
       "file": "tex_glazed_ceramic.png",
