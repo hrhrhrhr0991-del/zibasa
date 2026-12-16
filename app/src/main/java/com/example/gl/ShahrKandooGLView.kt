@@ -125,7 +125,7 @@ class ShahrKandooGLView(
                             }
                         }
                     }
-                    CameraMode.GARDEN_RUN, CameraMode.WORKSHOP_TABLE_CLOSEUP -> Unit
+                    CameraMode.TITLE_MENU, CameraMode.GARDEN_RUN, CameraMode.WORKSHOP_TABLE_CLOSEUP -> Unit
                 }
                 return true
             }
@@ -143,7 +143,7 @@ class ShahrKandooGLView(
                             performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                             onJarLidToggled()
                         }
-                        CameraMode.GARDEN_RUN, CameraMode.WORKSHOP_TABLE_CLOSEUP -> Unit
+                        CameraMode.TITLE_MENU, CameraMode.GARDEN_RUN, CameraMode.WORKSHOP_TABLE_CLOSEUP -> Unit
                     }
                 }
                 return true

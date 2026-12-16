@@ -25,9 +25,9 @@
         "leg_left",
         "leg_right"
       ],
-      "vertices": 2238,
-      "triangles": 3176,
-      "sizeBytes": 143856
+      "vertices": 2342,
+      "triangles": 3736,
+      "sizeBytes": 152212
     },
     {
       "file": "home_cutaway.glb",

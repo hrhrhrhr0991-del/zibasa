@@ -227,7 +227,7 @@ class CourtyardNavigationEngine {
     // Live avatar kinematic state
     var avatarPos: Vec2 = interactionAnchorFor(LocationId.HOME)
         private set
-    var avatarFacingDeg: Float = 68f
+    var avatarFacingDeg: Float = 26f
         private set
     var currentSpeed: Float = 0f
         private set

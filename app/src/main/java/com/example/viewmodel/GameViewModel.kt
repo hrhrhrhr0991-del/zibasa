@@ -164,6 +164,7 @@ data class GameUiState(
             careTable.active -> CameraMode.CARE_TABLE_CLOSEUP
             workshopGame.active -> CameraMode.WORKSHOP_TABLE_CLOSEUP
             gardenRun.active -> CameraMode.GARDEN_RUN
+            screen == AppScreen.TITLE -> CameraMode.TITLE_MENU
             else -> CameraMode.NEIGHBORHOOD
         }
         return SceneStateSnapshot(

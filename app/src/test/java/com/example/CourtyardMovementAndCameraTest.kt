@@ -416,5 +416,74 @@ class CourtyardMovementAndCameraTest {
         }
         assertTrue("Avatar should advance noticeably toward courtyard", nav.avatarPos.x > -0.4f)
     }
+
+    @Test
+    fun titleMenuCamera_framesFullAvatarThreeQuarterFrontAndPath_clearOfStartSheet() {
+        val nav = CourtyardNavigationEngine()
+        val cam = CourtyardCameraRig()
+
+        assertFalse("Initial TITLE_MENU camera must not intersect any wall", cam.isInsideAnyWallOrCeiling(cam.eye))
+
+        cam.update(
+            dtSec = 1f / 60f,
+            cameraMode = CameraMode.TITLE_MENU,
+            avatarPos = nav.avatarPos,
+            waypoints = emptyList(),
+            destinationPos = nav.interactionAnchorFor(LocationId.MARKET), // even if saved profile pointed elsewhere!
+            gardenProgress = 0f,
+            orbitOffsetDeg = 0f,
+            panOffsetX = 0f,
+            panOffsetZ = 0f,
+            zoomRadius = CourtyardCameraRig.DEFAULT_ZOOM_RADIUS,
+            reduceMotion = false
+        )
+
+        // Vector from avatar toward camera in XZ must be close to avatar's initial facing (3/4 front, not side-occluded)
+        val toCamX = cam.eye.x - nav.avatarPos.x
+        val toCamZ = cam.eye.z - nav.avatarPos.z
+        val camBearingFromAvatarDeg = Math.toDegrees(kotlin.math.atan2(toCamX.toDouble(), toCamZ.toDouble())).toFloat()
+        val faceToCamDelta = abs(nav.shortestAngleDeltaDeg(nav.avatarFacingDeg, camBearingFromAvatarDeg))
+        assertTrue(
+            "Avatar face should be 3/4 front toward start camera (delta=$faceToCamDelta deg)",
+            faceToCamDelta <= 35f
+        )
+
+        // Project avatar feet (y=0.03), head crown (y=1.52), and end of doorway stone path (0.42, 1.76) in 16:9 viewport
+        val aspect = 16f / 9f
+        val tanHalf = kotlin.math.tan(Math.toRadians(19.0)).toFloat()
+        val fx = cam.lookAt.x - cam.eye.x
+        val fy = cam.lookAt.y - cam.eye.y
+        val fz = cam.lookAt.z - cam.eye.z
+        val fLen = kotlin.math.sqrt(fx * fx + fy * fy + fz * fz)
+        val fwdX = fx / fLen; val fwdY = fy / fLen; val fwdZ = fz / fLen
+        // right = normalize(cross(fwd, up))
+        var rx = -fwdZ; var rz = fwdX
+        val rLen = hypot(rx, rz)
+        rx /= rLen; rz /= rLen
+        // up = cross(right, fwd) = (ry*fz - rz*fy, rz*fx - rx*fz, rx*fy - ry*fx) with ry=0
+        val ux = -rz * fwdY
+        val uy = rz * fwdX - rx * fwdZ
+        val uz = rx * fwdY
+
+        fun projectNorm(wx: Float, wy: Float, wz: Float): Pair<Float, Float> {
+            val dx = wx - cam.eye.x; val dy = wy - cam.eye.y; val dz = wz - cam.eye.z
+            val vx = dx * rx + dz * rz
+            val vy = dx * ux + dy * uy + dz * uz
+            val vz = dx * fwdX + dy * fwdY + dz * fwdZ
+            val sx = (vx / (vz * tanHalf * aspect)) * 0.5f + 0.5f // 0..1 left->right
+            val sy = 0.5f - (vy / (vz * tanHalf)) * 0.5f         // 0..1 top->bottom
+            return sx to sy
+        }
+
+        val (headX, headY) = projectNorm(nav.avatarPos.x, 1.52f, nav.avatarPos.z)
+        val (feetX, feetY) = projectNorm(nav.avatarPos.x, 0.03f, nav.avatarPos.z)
+        val (pathEndX, pathEndY) = projectNorm(0.42f, 0.03f, 1.76f)
+
+        // Full avatar must sit cleanly inside viewport & strictly clear of bottom-right panel (x >= 0.60, y >= 0.48)
+        assertTrue("Avatar head ($headX, $headY) clipped or out of bounds", headX in 0.20f..0.55f && headY in 0.15f..0.65f)
+        assertTrue("Avatar feet ($feetX, $feetY) clipped or out of bounds", feetX in 0.20f..0.55f && feetY in 0.40f..0.85f)
+        // End of stone path stays above/clear of compact bottom-right card
+        assertTrue("Path end ($pathEndX, $pathEndY) sits under bottom-right card", pathEndX < 0.62f || pathEndY < 0.52f)
+    }
 }
 

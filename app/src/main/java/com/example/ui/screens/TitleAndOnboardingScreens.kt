@@ -157,21 +157,21 @@ fun TitleOverlayScreen(
             }
         }
 
-        // Compact corner start menu anchored to physical bottom-right so Left workshop+table,
-        // Center avatar on stone path, and Mid-Right doorway+tiled pool stay completely visible!
+        // Compact corner start menu anchored to physical bottom-right over empty courtyard sandstone,
+        // leaving Left workshop+table, Center avatar+face, and Center-Right path+tiled pool unobstructed!
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .widthIn(min = 248.dp, max = 312.dp)
+                    .widthIn(min = 216.dp, max = 252.dp)
             ) {
                 CompositionLocalProvider(LocalLayoutDirection provides hostLayoutDir) {
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 296.dp)
+                            .heightIn(max = 236.dp)
                             .testTag("compact_start_sheet"),
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(18.dp),
                         colors = CardDefaults.cardColors(containerColor = CreamSurface.copy(alpha = 0.94f)),
                         border = BorderStroke(1.5.dp, WarmAmber.copy(alpha = 0.85f)),
                         elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
@@ -180,12 +180,12 @@ fun TitleOverlayScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .verticalScroll(rememberScrollState())
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
                                 text = world.title,
-                                style = MaterialTheme.typography.titleLarge,
+                                style = MaterialTheme.typography.titleMedium,
                                 color = DeepForest,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,

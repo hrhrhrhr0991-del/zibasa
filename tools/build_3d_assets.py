@@ -510,7 +510,8 @@ class PrimitiveBuilder:
                 self.add_tri(c1, rings[-1][s + 1], rings[-1][s])
 
     def add_sculpted_ellipsoid(self, cx, cy, cz, rx, ry, rz, stacks=8, slices=12,
-                               col=(1.0, 1.0, 1.0, 1.0), deform_fn=None):
+                               col=(1.0, 1.0, 1.0, 1.0), deform_fn=None,
+                               col_fn=None, uv_rect=None):
         rings = []
         for st in range(stacks + 1):
             v_coord = st / float(stacks)
@@ -524,10 +525,16 @@ class PrimitiveBuilder:
                 px, py, pz = cx + rx * nx, cy + ry * ny, cz + rz * nz
                 if deform_fn:
                     px, py, pz = deform_fn(px, py, pz, nx, ny, nz, u_coord, v_coord)
-                shade = 0.84 + 0.20 * (ny * 0.5 + 0.5)
-                c_sh = (min(1.0, col[0] * shade), min(1.0, col[1] * shade), min(1.0, col[2] * shade), col[3])
+                base_c = col_fn(px, py, pz, nx, ny, nz) if col_fn else col
+                shade = 0.88 + 0.14 * (ny * 0.5 + 0.5)
+                c_sh = (min(1.0, base_c[0] * shade), min(1.0, base_c[1] * shade), min(1.0, base_c[2] * shade), base_c[3])
+                if uv_rect:
+                    u0, v0, u1, v1 = uv_rect
+                    uv = (u0 + u_coord * (u1 - u0), v0 + v_coord * (v1 - v0))
+                else:
+                    uv = (u_coord, v_coord)
                 ring.append(self.add_vertex((px, py, pz), (nx / max(rx, 0.05), ny / max(ry, 0.05), nz / max(rz, 0.05)),
-                                            (u_coord, v_coord), c_sh))
+                                            uv, c_sh))
             rings.append(ring)
 
         for st in range(stacks):
@@ -799,9 +806,9 @@ def build_avatar_glb():
     m.define_material("cloth_sleeves", (0.94, 0.89, 0.80, 1.0), roughness=0.92, metallic=0.0, texture_key="tex_woven_cloth")
     m.define_material("cloth_sash", (0.86, 0.64, 0.34, 1.0), roughness=0.88, metallic=0.0, texture_key="tex_woven_cloth")
     m.define_material("cloth_headwrap", (0.96, 0.94, 0.94, 1.0), roughness=0.90, metallic=0.0, texture_key="tex_woven_cloth")
-    m.define_material("skin_warm", (0.94, 0.76, 0.62, 1.0), roughness=0.64, metallic=0.0, texture_key="tex_glazed_ceramic")
-    m.define_material("hair_espresso", (0.16, 0.11, 0.09, 1.0), roughness=0.76, metallic=0.0, texture_key="tex_woven_cloth")
-    m.define_material("face_detail", (0.13, 0.09, 0.07, 1.0), roughness=0.25, metallic=0.0, texture_key="tex_glazed_ceramic")
+    m.define_material("skin_warm", (0.95, 0.78, 0.64, 1.0), roughness=0.68, metallic=0.0, texture_key="tex_glazed_ceramic")
+    m.define_material("hair_espresso", (0.18, 0.12, 0.10, 1.0), roughness=0.78, metallic=0.0, texture_key="tex_glazed_ceramic")
+    m.define_material("face_detail", (1.0, 1.0, 1.0, 1.0), roughness=0.28, metallic=0.0, texture_key="tex_glazed_ceramic")
     m.define_material("eye_catchlight", (1.0, 0.98, 0.94, 1.0), roughness=0.10, metallic=0.0,
                       emissive=(0.35, 0.34, 0.30), texture_key="tex_glazed_ceramic")
     m.define_material("trousers_dark", (0.46, 0.36, 0.30, 1.0), roughness=0.92, metallic=0.0, texture_key="tex_woven_cloth")
@@ -834,54 +841,83 @@ def build_avatar_glb():
     p_neck.add_lathe([(0.072, 1.04), (0.065, 1.14)], segments=12)
     m.add_node("torso_robe", [p_tunic, p_sash, p_shawl, p_neck])
 
-    # Node 2: head_face — Expressive sculpted face + wavy dark hair + draped burgundy embroidered headscarf!
+    # Node 2: head_face — Clean sculpted face, smooth skin, natural tucked hairline & draped burgundy headscarf
     p_skin = PrimitiveBuilder("skin_warm")
+    def _smoothstep(e0, e1, x):
+        t = max(0.0, min(1.0, (x - e0) / (e1 - e0)))
+        return t * t * (3.0 - 2.0 * t)
     def head_deform(px, py, pz, nx, ny, nz, u, v):
-        chin = 0.84 if ny < -0.25 else 1.0
-        return (px * chin, py, pz * (1.04 if nz > 0.2 else 1.0))
-    p_skin.add_sculpted_ellipsoid(0.0, 0.17, 0.01, 0.168, 0.195, 0.180, stacks=10, slices=16, deform_fn=head_deform)
-    p_skin.add_sculpted_ellipsoid(0.0, 0.155, 0.188, 0.024, 0.038, 0.030, stacks=5, slices=8) # nose
-    # Warm rosy blush cheeks
-    p_skin.add_sculpted_ellipsoid(-0.088, 0.125, 0.152, 0.044, 0.028, 0.022, stacks=4, slices=8, col=(0.99, 0.68, 0.60, 1.0))
-    p_skin.add_sculpted_ellipsoid(0.088, 0.125, 0.152, 0.044, 0.028, 0.022, stacks=4, slices=8, col=(0.99, 0.68, 0.60, 1.0))
+        chin = 1.0 - 0.15 * _smoothstep(-0.08, -0.78, ny)
+        front_z = 1.0 + 0.04 * _smoothstep(-0.10, 0.65, nz)
+        return (px * chin, py, 0.01 + (pz - 0.01) * front_z)
+    def skin_col(px, py, pz, nx, ny, nz):
+        # Soft warm rosy cheek warmth baked smoothly into front-cheek vertices (no protruding spheres!)
+        blush = 0.0
+        if pz > 0.09:
+            dl = ((abs(px) - 0.082) / 0.052) ** 2 + ((py - 0.124) / 0.036) ** 2
+            blush = max(0.0, 1.0 - dl) * 0.42
+        return (1.0, 1.0 - 0.16 * blush, 1.0 - 0.22 * blush, 1.0)
+    skin_uv = (0.04, 0.04, 0.24, 0.28)
+    p_skin.add_sculpted_ellipsoid(
+        0.0, 0.17, 0.01, 0.168, 0.195, 0.180,
+        stacks=16, slices=24, deform_fn=head_deform, col_fn=skin_col, uv_rect=skin_uv
+    )
+    p_skin.add_sculpted_ellipsoid(
+        0.0, 0.154, 0.186, 0.021, 0.032, 0.024,
+        stacks=6, slices=12, col=(1.0, 0.96, 0.94, 1.0), uv_rect=skin_uv
+    ) # nose
 
     p_face = PrimitiveBuilder("face_detail")
     # Expressive big dark eyes
-    p_face.add_sculpted_ellipsoid(-0.065, 0.195, 0.164, 0.030, 0.036, 0.020, stacks=6, slices=10)
-    p_face.add_sculpted_ellipsoid(0.065, 0.195, 0.164, 0.030, 0.036, 0.020, stacks=6, slices=10)
-    # Arched eyebrows
-    p_face.add_beveled_box(-0.065, 0.246, 0.160, 0.066, 0.018, 0.020, bevel=0.006)
-    p_face.add_beveled_box(0.065, 0.246, 0.160, 0.066, 0.018, 0.020, bevel=0.006)
-    # Warm happy smile
+    eye_col = (0.13, 0.09, 0.07, 1.0)
+    p_face.add_sculpted_ellipsoid(-0.064, 0.195, 0.164, 0.028, 0.034, 0.020, stacks=7, slices=12, col=eye_col, uv_rect=skin_uv)
+    p_face.add_sculpted_ellipsoid(0.064, 0.195, 0.164, 0.028, 0.034, 0.020, stacks=7, slices=12, col=eye_col, uv_rect=skin_uv)
+    # Clean arched eyebrows (visibly above eyes, never buried!)
+    brow_col = (0.17, 0.11, 0.08, 1.0)
     p_face.add_tube([
-        ((-0.048, 0.100, 0.166), 0.011),
-        ((0.0, 0.086, 0.178), 0.012),
-        ((0.048, 0.100, 0.166), 0.011),
-    ], segments=6, col=(0.62, 0.25, 0.24, 1.0))
+        ((-0.096, 0.238, 0.153), 0.0075),
+        ((-0.064, 0.249, 0.168), 0.0085),
+        ((-0.033, 0.243, 0.171), 0.0075),
+    ], segments=6, col=brow_col)
+    p_face.add_tube([
+        ((0.033, 0.243, 0.171), 0.0075),
+        ((0.064, 0.249, 0.168), 0.0085),
+        ((0.096, 0.238, 0.153), 0.0075),
+    ], segments=6, col=brow_col)
+    # Warm natural terracotta-rose smile
+    p_face.add_tube([
+        ((-0.044, 0.102, 0.165), 0.0095),
+        ((0.0, 0.089, 0.178), 0.0105),
+        ((0.044, 0.102, 0.165), 0.0095),
+    ], segments=6, col=(0.68, 0.28, 0.26, 1.0))
 
-    # Crisp specular eye catchlights (gives animated Pixar/indie life!)
+    # Crisp specular eye catchlights (gives animated indie life!)
     p_catch = PrimitiveBuilder("eye_catchlight")
-    p_catch.add_sculpted_ellipsoid(-0.056, 0.207, 0.181, 0.010, 0.012, 0.008, stacks=4, slices=6)
-    p_catch.add_sculpted_ellipsoid(0.074, 0.207, 0.181, 0.010, 0.012, 0.008, stacks=4, slices=6)
+    p_catch.add_sculpted_ellipsoid(-0.055, 0.207, 0.181, 0.0095, 0.0115, 0.008, stacks=4, slices=8, uv_rect=skin_uv)
+    p_catch.add_sculpted_ellipsoid(0.073, 0.207, 0.181, 0.0095, 0.0115, 0.008, stacks=4, slices=8, uv_rect=skin_uv)
 
-    # Dark wavy hair framing forehead
+    # Smooth parted hairline tucked cleanly inside the headscarf arch (zero poking blobs on forehead or cheeks!)
     p_hair = PrimitiveBuilder("hair_espresso")
-    p_hair.add_sculpted_ellipsoid(-0.095, 0.255, 0.115, 0.085, 0.068, 0.085, stacks=5, slices=8)
-    p_hair.add_sculpted_ellipsoid(0.085, 0.265, 0.118, 0.095, 0.065, 0.085, stacks=5, slices=8)
-    p_hair.add_sculpted_ellipsoid(-0.145, 0.165, 0.065, 0.052, 0.088, 0.065, stacks=5, slices=8)
-    p_hair.add_sculpted_ellipsoid(0.145, 0.165, 0.065, 0.052, 0.088, 0.065, stacks=5, slices=8)
+    def hair_cap_deform(px, py, pz, nx, ny, nz, u, v):
+        # Smooth center-part arch lifting over upper forehead so eyebrows & temples stay 100% clean
+        part_arch = 0.016 * math.exp(-((px / 0.045) ** 2))
+        return (px, py + part_arch * _smoothstep(0.0, 0.7, nz), pz)
+    p_hair.add_sculpted_ellipsoid(
+        0.0, 0.265, 0.008, 0.156, 0.105, 0.166,
+        stacks=10, slices=20, deform_fn=hair_cap_deform, uv_rect=skin_uv
+    )
 
-    # Draped Persian headscarf hood framing head & cascading down back (NO cone hat!)
+    # Draped Persian headscarf hood framing head & hairline cleanly without intersecting face or cheeks
     p_scarf = PrimitiveBuilder("cloth_headwrap")
     scarf_hood = [
-        (0.205, 0.01),
-        (0.220, 0.14),
-        (0.225, 0.26),
-        (0.195, 0.35),
-        (0.125, 0.40),
+        (0.214, 0.01),
+        (0.228, 0.14),
+        (0.232, 0.26),
+        (0.205, 0.35),
+        (0.132, 0.40),
         (0.025, 0.42),
     ]
-    p_scarf.add_lathe(scarf_hood, segments=18, offset=(0.0, 0.0, -0.055), scale=(1.04, 1.0, 1.04))
+    p_scarf.add_lathe(scarf_hood, segments=20, offset=(0.0, 0.0, -0.075), scale=(1.04, 1.0, 1.00))
     m.add_node("head_face", [p_skin, p_face, p_catch, p_hair, p_scarf], translation=(0.0, 1.10, 0.0))
 
     # Nodes 3 & 4: Articulated Arms with relaxed natural bend away from tunic + rolled linen cuffs

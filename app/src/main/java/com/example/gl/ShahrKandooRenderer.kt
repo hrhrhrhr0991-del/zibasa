@@ -88,7 +88,7 @@ class ShahrKandooRenderer(
     val cameraRig: CourtyardCameraRig = CourtyardCameraRig()
 
     private var lastSyncedLocation: LocationId? = LocationId.HOME
-    private var lastCameraMode: CameraMode = CameraMode.NEIGHBORHOOD
+    private var lastCameraMode: CameraMode = CameraMode.TITLE_MENU
     private var nearActiveStation = true
     private var lidOpenAnim = 0f
     private var celebrateTimer = 0f
@@ -502,6 +502,9 @@ class ShahrKandooRenderer(
                         val pZ = 4.0f - state.gardenProgress * 3.5f
                         navEngine.setPositionSafe(LocationId.GARDEN.worldX + laneOffset, pZ, facingDeg = 180f)
                     }
+                    CameraMode.TITLE_MENU -> {
+                        lastSyncedLocation = state.selectedLocation
+                    }
                     CameraMode.NEIGHBORHOOD -> {
                         lastSyncedLocation = state.selectedLocation
                     }
@@ -509,6 +512,9 @@ class ShahrKandooRenderer(
             }
 
             when (state.cameraMode) {
+                CameraMode.TITLE_MENU -> {
+                    navEngine.step(dt, state.reduceMotion)
+                }
                 CameraMode.GARDEN_RUN -> {
                     val laneOffset = (state.gardenLane - 1) * 0.85f
                     val tx = (LocationId.GARDEN.worldX + laneOffset).coerceIn(1.9f, 5.2f)

@@ -4,6 +4,7 @@ import com.example.model.AvatarStyle
 import com.example.model.LocationId
 
 enum class CameraMode {
+    TITLE_MENU,
     NEIGHBORHOOD,
     CARE_TABLE_CLOSEUP,
     GARDEN_RUN,

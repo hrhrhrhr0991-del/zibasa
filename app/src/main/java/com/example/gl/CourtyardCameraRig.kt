@@ -79,6 +79,20 @@ class CourtyardCameraRig {
         const val DEFAULT_ZOOM_RADIUS = 6.35f
         const val MIN_ZOOM_RADIUS = 4.60f
         const val MAX_ZOOM_RADIUS = 9.20f
+
+        // Landscape start-menu 3/4-front hero framing:
+        // Left = open cutaway home & care table; Center-Left = full avatar & face;
+        // Center-Right = all 5 path flagstones + doorway + tiled pool;
+        // Bottom-Right corner stays clear sandstone courtyard for the compact start sheet.
+        val TITLE_LOOK_AT = Vec3(-0.55f, 0.50f, 2.28f)
+        const val TITLE_RADIUS = 8.50f
+        const val TITLE_AZIMUTH_DEG = 15.0f
+        const val TITLE_ELEVATION_Y = 3.90f
+        val TITLE_INITIAL_EYE = Vec3(
+            x = TITLE_LOOK_AT.x + sin(Math.toRadians(TITLE_AZIMUTH_DEG.toDouble())).toFloat() * TITLE_RADIUS,
+            y = TITLE_ELEVATION_Y,
+            z = TITLE_LOOK_AT.z + cos(Math.toRadians(TITLE_AZIMUTH_DEG.toDouble())).toFloat() * TITLE_RADIUS
+        )
     }
 
     // 3D architectural colliders preventing camera from clipping into walls, turquoise tiles, or cutaway rafters
@@ -95,14 +109,14 @@ class CourtyardCameraRig {
         WallBox3D("bazaar_pergola_3d", 1.72f, 4.68f, 0.0f, 2.60f, -3.32f, -1.85f)
     )
 
-    // Initial landscape composition: Left = Home & Care Table, Center = Avatar on stone path, Right = Courtyard entrance & Tiled Pool
-    var eye: Vec3 = Vec3(-2.60f, 3.32f, 7.12f)
+    // Initial landscape composition matches TITLE_MENU exact eye & lookAt so frame 0 opens cleanly
+    var eye: Vec3 = TITLE_INITIAL_EYE
         private set
-    var lookAt: Vec3 = Vec3(-1.80f, 0.80f, 1.48f)
+    var lookAt: Vec3 = TITLE_LOOK_AT
         private set
-    var currentArmDist: Float = DEFAULT_ZOOM_RADIUS
+    var currentArmDist: Float = TITLE_LOOK_AT.distTo(TITLE_INITIAL_EYE)
         private set
-    var lastSafeArmDist: Float = DEFAULT_ZOOM_RADIUS
+    var lastSafeArmDist: Float = TITLE_LOOK_AT.distTo(TITLE_INITIAL_EYE)
         private set
     var isWallPullInActive: Boolean = false
         private set
@@ -135,6 +149,11 @@ class CourtyardCameraRig {
         val desiredArm: Float
 
         when (cameraMode) {
+            CameraMode.TITLE_MENU -> {
+                desiredLook = TITLE_LOOK_AT
+                desiredEyeRaw = TITLE_INITIAL_EYE
+                desiredArm = desiredLook.distTo(desiredEyeRaw)
+            }
             CameraMode.CARE_TABLE_CLOSEUP -> {
                 desiredLook = Vec3(LocationId.HOME.worldX - 0.04f, 1.00f, LocationId.HOME.worldZ - 0.04f)
                 desiredEyeRaw = Vec3(LocationId.HOME.worldX + 0.16f, 1.90f, LocationId.HOME.worldZ + 2.18f)
@@ -156,13 +175,13 @@ class CourtyardCameraRig {
                 val span = hypot(destinationPos.x - avatarPos.x, destinationPos.z - avatarPos.z)
 
                 // Keep avatar + path ahead + destination framed cleanly in wide landscape viewport:
-                // At spawn (-1.95, 2.52), small forward bias (+0.15, -1.04) centers avatar while showing Home/Table left & Pool right!
+                // At spawn (-1.95, 2.52), small forward bias (+0.05, -0.98) centers avatar while showing Home/Table left & Pool right!
                 val destWeight = if (span > 0.35f) 0.32f else 0.0f
                 val midWeight = if (span > 1.5f) 0.10f else 0.0f
                 val avatarWeight = 1f - destWeight - midWeight
 
-                val forwardBiasX = if (span > 0.35f) 0.10f else 0.15f
-                val forwardBiasZ = if (span > 0.35f) -0.45f else -1.04f
+                val forwardBiasX = if (span > 0.35f) 0.08f else 0.05f
+                val forwardBiasZ = if (span > 0.35f) -0.45f else -0.98f
 
                 val lx = (avatarPos.x * avatarWeight + destinationPos.x * destWeight + pathMid.x * midWeight + forwardBiasX + panOffsetX)
                     .coerceIn(-3.6f, 3.8f)
@@ -177,8 +196,8 @@ class CourtyardCameraRig {
                 } else {
                     smoothedOrbitDeg + (orbitOffsetDeg - smoothedOrbitDeg) * (1f - exp(-6.5f * dt))
                 }
-                // -8 deg azimuth frames open studio/table on left, avatar center, doorway+tiled pool right
-                val azimuthRad = Math.toRadians((-8f + smoothedOrbitDeg).toDouble()).toFloat()
+                // +8 deg 3/4-front azimuth frames studio/table left, avatar face & path center, tiled pool right
+                val azimuthRad = Math.toRadians((8f + smoothedOrbitDeg).toDouble()).toFloat()
                 val elevationY = (targetRadius * 0.52f).coerceIn(2.85f, 5.40f)
 
                 desiredEyeRaw = Vec3(
